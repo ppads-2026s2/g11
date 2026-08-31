@@ -1,5 +1,4 @@
-User Stories — Sistema de Gestão de Eventos e Auditórios
-Auditório Inteligente
+User Stories — Sistema de Gestão de Eventos e Auditórios - Auditório Inteligente
 ________________________________________
 US01 — Acessar o sistema
 Papel: Usuário
