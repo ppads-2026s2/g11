@@ -1,0 +1,4 @@
+{
+  "outputDirectory": "dist/g11-frontend/browser",
+  "rewrites": [{ "source": "/((?!assets/).*)", "destination": "/index.html" }]
+}
