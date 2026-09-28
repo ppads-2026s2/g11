@@ -25,3 +25,10 @@ target/
 ### OS ###
 .DS_Store
 Thumbs.db
+
+### Segredos / variáveis de ambiente ###
+.env
+.env.*
+!.env.example
+*.pem
+*.key

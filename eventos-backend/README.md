@@ -29,48 +29,38 @@ Backend em Java Spring Boot para cadastro e gerenciamento de:
 - Não é permitido cadastrar eventos ou sessões com conflito de horário no mesmo espaço.
 - Conflitos retornam HTTP 409.
 
-## Banco de dados
+## Configuração (variáveis de ambiente)
 
-Crie um banco PostgreSQL:
-
-```sql
-CREATE DATABASE eventos;
-```
-
-Depois configure o usuário e senha em:
-
-```text
-src/main/resources/application.properties
-```
-
-Configuração padrão:
-
-```properties
-spring.datasource.url=jdbc:postgresql://localhost:5432/eventos
-spring.datasource.username=postgres
-spring.datasource.password=postgres
-```
-
-## Executar
-
-No terminal:
+Nenhuma credencial fica no código. Copie o exemplo e preencha:
 
 ```bash
+cp .env.example .env
+```
+
+O arquivo `.env` está no `.gitignore` e não deve ser commitado.
+
+## Executar localmente
+
+Com Docker (banco + back-end):
+
+```bash
+docker compose up --build
+```
+
+Ou só o banco no Docker e o back-end via Maven:
+
+```bash
+docker compose up -d postgres
 mvn spring-boot:run
 ```
 
-Ou:
+API: `http://localhost:8080`
 
-```bash
-mvn clean package
-java -jar target/eventos-backend-0.0.1-SNAPSHOT.jar
-```
+## Deploy
 
-API:
-
-```text
-http://localhost:8080
-```
+Back-end no Render (Docker), banco no Supabase (Postgres). As variáveis
+`DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` e `CORS_ALLOWED_ORIGINS`
+são configuradas no painel do Render. Health check: `/actuator/health`.
 
 ## Endpoints
 
