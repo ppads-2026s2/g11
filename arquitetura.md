@@ -6,7 +6,7 @@
 - Backend: Java + Spring Boot
 - Banco de dados: PostgreSQL
 - Banco hospedado: Supabase
-- Hospedagem: Vercel
+- Hospedagem: Vercel/Render
 - Autenticação: JWT
 
 ## Arquitetura
