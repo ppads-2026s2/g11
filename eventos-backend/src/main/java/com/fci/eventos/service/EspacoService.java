@@ -15,12 +15,14 @@ import java.util.List;
 public class EspacoService {
 
     private final EspacoRepository espacoRepository;
+    private final CampusService campusService;
 
     public EspacoResponse criar(EspacoRequest request) {
         Espaco espaco = Espaco.builder()
-                .nome(request.getNome())
+                .nome(request.getNome().trim())
                 .capacidade(request.getCapacidade())
-                .localizacao(request.getLocalizacao())
+                .tipo(request.getTipo())
+                .campus(campusService.buscar(request.getCampusId()))
                 .ativo(true)
                 .build();
 
@@ -41,9 +43,10 @@ public class EspacoService {
     public EspacoResponse atualizar(Long id, EspacoRequest request) {
         Espaco espaco = buscar(id);
 
-        espaco.setNome(request.getNome());
+        espaco.setNome(request.getNome().trim());
         espaco.setCapacidade(request.getCapacidade());
-        espaco.setLocalizacao(request.getLocalizacao());
+        espaco.setTipo(request.getTipo());
+        espaco.setCampus(campusService.buscar(request.getCampusId()));
 
         return EspacoResponse.from(espacoRepository.save(espaco));
     }

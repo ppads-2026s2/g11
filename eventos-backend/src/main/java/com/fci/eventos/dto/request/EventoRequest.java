@@ -28,7 +28,4 @@ public class EventoRequest {
     @NotNull(message = "Capacidade é obrigatória")
     @Min(value = 1, message = "Capacidade deve ser maior que zero")
     private Integer capacidade;
-
-    @NotNull(message = "Espaço é obrigatório")
-    private Long espacoId;
 }

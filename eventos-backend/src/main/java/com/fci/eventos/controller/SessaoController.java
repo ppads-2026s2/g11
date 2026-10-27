@@ -24,8 +24,8 @@ public class SessaoController {
     }
 
     @GetMapping
-    public ResponseEntity<List<SessaoResponse>> listar() {
-        return ResponseEntity.ok(sessaoService.listar());
+    public ResponseEntity<List<SessaoResponse>> listar(@RequestParam(required = false) Long eventoId) {
+        return ResponseEntity.ok(sessaoService.listar(eventoId));
     }
 
     @GetMapping("/{id}")

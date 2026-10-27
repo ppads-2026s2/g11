@@ -1,0 +1,173 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { InscricoesService } from '../../core/inscricoes.service';
+import { Inscricao } from '../../core/models';
+import { ToastService } from '../../core/toast.service';
+import { CLASSE_SITUACAO, ROTULO_SITUACAO, formatarPeriodo, localDaSessao, mensagemDeErro } from '../../core/util';
+
+type Aba = 'proximas' | 'historico';
+
+@Component({
+  selector: 'app-minhas-inscricoes',
+  imports: [RouterLink],
+  template: `
+    <section class="page">
+      <header class="page-head">
+        <div>
+          <span class="eyebrow">Participante</span>
+          <h1>Minhas inscrições</h1>
+          <p class="muted">Acompanhe suas vagas confirmadas, sua posição nas filas de espera e o histórico.</p>
+        </div>
+        <div class="actions">
+          <a class="btn primary" routerLink="/sessoes">Encontrar sessões</a>
+        </div>
+      </header>
+
+      <div class="stats">
+        <div class="stat"><strong>{{ total('CONFIRMADA') }}</strong><span>Confirmadas</span></div>
+        <div class="stat"><strong>{{ total('EM_ESPERA') }}</strong><span>Em fila de espera</span></div>
+        <div class="stat"><strong>{{ total('CONCLUIDA') }}</strong><span>Concluídas</span></div>
+      </div>
+
+      <div class="chips" role="tablist" aria-label="Filtrar inscrições">
+        <button type="button" role="tab" class="chip" [class.ativo]="aba() === 'proximas'"
+                [attr.aria-selected]="aba() === 'proximas'" (click)="aba.set('proximas')">
+          Ativas ({{ ativas().length }})
+        </button>
+        <button type="button" role="tab" class="chip" [class.ativo]="aba() === 'historico'"
+                [attr.aria-selected]="aba() === 'historico'" (click)="aba.set('historico')">
+          Histórico ({{ historico().length }})
+        </button>
+      </div>
+
+      @if (carregando()) {
+        <div class="loading" aria-busy="true">Carregando inscrições…</div>
+      } @else if (erro()) {
+        <div class="alert erro" role="alert">
+          <span>{{ erro() }}</span>
+          <button type="button" class="btn sm" (click)="carregar()">Tentar novamente</button>
+        </div>
+      } @else if (lista().length === 0) {
+        <div class="empty">
+          @if (aba() === 'proximas') {
+            <h2>Você não tem inscrições ativas</h2>
+            <p>Explore a <a routerLink="/sessoes">programação</a> e reserve sua vaga.</p>
+          } @else {
+            <h2>Nenhuma inscrição no histórico</h2>
+            <p>Inscrições canceladas e concluídas aparecem aqui.</p>
+          }
+        </div>
+      } @else {
+        <div class="card table-card">
+          <div class="table-wrap">
+            <table>
+              <caption class="sr-only">Minhas inscrições</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Sessão</th>
+                  <th scope="col">Quando</th>
+                  <th scope="col">Local</th>
+                  <th scope="col">Situação</th>
+                  <th scope="col"><span class="sr-only">Ações</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (i of lista(); track i.id) {
+                  <tr>
+                    <td>
+                      <strong>{{ i.sessaoTitulo }}</strong>
+                      <small><a [routerLink]="['/eventos', i.eventoId]">{{ i.eventoTitulo }}</a></small>
+                    </td>
+                    <td>{{ periodo(i.sessaoInicio, i.sessaoFim) }}</td>
+                    <td>{{ local(i) }}</td>
+                    <td>
+                      <span [class]="'badge ' + classe[i.situacao]">{{ rotulo[i.situacao] }}</span>
+                      @if (i.situacao === 'EM_ESPERA') { <small>Posição {{ i.posicaoFila }} na fila</small> }
+                    </td>
+                    <td>
+                      @if (i.situacao === 'CONFIRMADA' || i.situacao === 'EM_ESPERA') {
+                        <div class="row-actions">
+                          <button type="button" class="btn sm danger" [disabled]="cancelando() === i.id" (click)="cancelar(i)">
+                            {{ i.situacao === 'CONFIRMADA' ? 'Cancelar' : 'Sair da fila' }}
+                          </button>
+                        </div>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+    </section>
+  `,
+})
+export class MinhasInscricoesComponent implements OnInit {
+  private readonly api = inject(InscricoesService);
+  private readonly toast = inject(ToastService);
+
+  readonly periodo = formatarPeriodo;
+  readonly local = localDaSessao;
+  readonly rotulo = ROTULO_SITUACAO;
+  readonly classe = CLASSE_SITUACAO;
+
+  readonly inscricoes = signal<Inscricao[]>([]);
+  readonly carregando = signal(true);
+  readonly erro = signal<string | null>(null);
+  readonly cancelando = signal<number | null>(null);
+  readonly aba = signal<Aba>('proximas');
+
+  readonly ativas = computed(() => this.inscricoes()
+    .filter(i => i.situacao === 'CONFIRMADA' || i.situacao === 'EM_ESPERA')
+    .sort((a, b) => a.sessaoInicio.localeCompare(b.sessaoInicio)));
+
+  readonly historico = computed(() => this.inscricoes()
+    .filter(i => i.situacao !== 'CONFIRMADA' && i.situacao !== 'EM_ESPERA')
+    .sort((a, b) => b.sessaoInicio.localeCompare(a.sessaoInicio)));
+
+  readonly lista = computed(() => (this.aba() === 'proximas' ? this.ativas() : this.historico()));
+
+  ngOnInit(): void {
+    this.carregar();
+  }
+
+  total(situacao: string): number {
+    return this.inscricoes().filter(i => i.situacao === situacao).length;
+  }
+
+  carregar(): void {
+    this.carregando.set(true);
+    this.erro.set(null);
+    this.api.minhas().subscribe({
+      next: lista => {
+        this.inscricoes.set(lista);
+        this.carregando.set(false);
+      },
+      error: err => {
+        this.erro.set(this.toast.erro(mensagemDeErro(err, 'Não foi possível carregar suas inscrições.')));
+        this.carregando.set(false);
+      },
+    });
+  }
+
+  cancelar(i: Inscricao): void {
+    const pergunta = i.status === 'CONFIRMADA'
+      ? `Cancelar sua inscrição em “${i.sessaoTitulo}”? Sua vaga será liberada para a fila de espera.`
+      : `Sair da fila de espera de “${i.sessaoTitulo}”?`;
+    if (!confirm(pergunta)) return;
+
+    this.cancelando.set(i.id);
+    this.api.cancelar(i.id).subscribe({
+      next: () => {
+        this.cancelando.set(null);
+        this.toast.sucesso(i.status === 'CONFIRMADA' ? 'Inscrição cancelada.' : 'Você saiu da fila de espera.');
+        this.carregar();
+      },
+      error: err => {
+        this.cancelando.set(null);
+        this.toast.erro(mensagemDeErro(err, 'Não foi possível cancelar a inscrição.'));
+      },
+    });
+  }
+}

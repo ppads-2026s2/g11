@@ -19,4 +19,12 @@ public class SessaoResponse {
     private String eventoTitulo;
     private Long espacoId;
     private String espacoNome;
+    private String espacoTipo;
+    private Long campusId;
+    private String campusNome;
+
+    /** Inscrições confirmadas, pessoas na fila e vagas restantes. */
+    private Long inscritos;
+    private Long emEspera;
+    private Long vagasDisponiveis;
 }

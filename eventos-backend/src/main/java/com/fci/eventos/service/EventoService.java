@@ -4,38 +4,27 @@ import com.fci.eventos.dto.request.EventoRequest;
 import com.fci.eventos.dto.response.EventoResponse;
 import com.fci.eventos.exception.ConflictException;
 import com.fci.eventos.exception.ResourceNotFoundException;
-import com.fci.eventos.model.Espaco;
 import com.fci.eventos.model.Evento;
-import com.fci.eventos.repository.EspacoRepository;
+import com.fci.eventos.model.Sessao;
 import com.fci.eventos.repository.EventoRepository;
+import com.fci.eventos.repository.SessaoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class EventoService {
 
     private final EventoRepository eventoRepository;
-    private final EspacoRepository espacoRepository;
+    private final SessaoRepository sessaoRepository;
 
     public EventoResponse criar(EventoRequest request) {
         validarDatas(request);
-
-        Espaco espaco = buscarEspaco(request.getEspacoId());
-        validarEspaco(espaco);
-        validarCapacidade(request.getCapacidade(), espaco);
-
-        if (!eventoRepository.buscarConflitosComEvento(
-                espaco.getId(),
-                request.getInicio(),
-                request.getFim()
-        ).isEmpty()) {
-            throw new ConflictException(
-                    "Já existe um evento nesse espaço durante esse horário."
-            );
-        }
 
         Evento evento = Evento.builder()
                 .titulo(request.getTitulo())
@@ -44,40 +33,38 @@ public class EventoService {
                 .inicio(request.getInicio())
                 .fim(request.getFim())
                 .capacidade(request.getCapacidade())
-                .espaco(espaco)
                 .build();
 
-        return toResponse(eventoRepository.save(evento));
+        return toResponse(eventoRepository.save(evento), List.of());
     }
 
     public List<EventoResponse> listar() {
+        Map<Long, List<Sessao>> sessoesPorEvento = sessaoRepository.findAll()
+                .stream()
+                .collect(Collectors.groupingBy(s -> s.getEvento().getId()));
+
         return eventoRepository.findAll()
                 .stream()
-                .map(this::toResponse)
+                .map(e -> toResponse(e, sessoesPorEvento.getOrDefault(e.getId(), List.of())))
                 .toList();
     }
 
     public EventoResponse buscarPorId(Long id) {
-        return toResponse(buscar(id));
+        return toResponse(buscar(id), sessaoRepository.findByEventoId(id));
     }
 
     public EventoResponse atualizar(Long id, EventoRequest request) {
         validarDatas(request);
 
         Evento evento = buscar(id);
-        Espaco espaco = buscarEspaco(request.getEspacoId());
+        List<Sessao> sessoes = sessaoRepository.findByEventoId(id);
 
-        validarEspaco(espaco);
-        validarCapacidade(request.getCapacidade(), espaco);
-
-        if (!eventoRepository.buscarConflitos(
-                espaco.getId(),
-                request.getInicio(),
-                request.getFim(),
-                id
-        ).isEmpty()) {
+        // As sessões já cadastradas precisam continuar dentro do novo período
+        boolean sessaoFora = sessoes.stream().anyMatch(s ->
+                s.getInicio().isBefore(request.getInicio()) || s.getFim().isAfter(request.getFim()));
+        if (sessaoFora) {
             throw new ConflictException(
-                    "Já existe outro evento nesse espaço durante esse horário."
+                    "Existem sessões fora do novo período. Ajuste as sessões antes de alterar as datas do evento."
             );
         }
 
@@ -87,9 +74,8 @@ public class EventoService {
         evento.setInicio(request.getInicio());
         evento.setFim(request.getFim());
         evento.setCapacidade(request.getCapacidade());
-        evento.setEspaco(espaco);
 
-        return toResponse(eventoRepository.save(evento));
+        return toResponse(eventoRepository.save(evento), sessoes);
     }
 
     public void excluir(Long id) {
@@ -101,25 +87,6 @@ public class EventoService {
                 .orElseThrow(() -> new ResourceNotFoundException("Evento não encontrado"));
     }
 
-    private Espaco buscarEspaco(Long id) {
-        return espacoRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Espaço não encontrado"));
-    }
-
-    private void validarEspaco(Espaco espaco) {
-        if (!Boolean.TRUE.equals(espaco.getAtivo())) {
-            throw new ConflictException("O espaço está desativado.");
-        }
-    }
-
-    private void validarCapacidade(Integer capacidade, Espaco espaco) {
-        if (capacidade > espaco.getCapacidade()) {
-            throw new ConflictException(
-                    "A capacidade do evento é maior que a capacidade do espaço."
-            );
-        }
-    }
-
     private void validarDatas(EventoRequest request) {
         if (!request.getFim().isAfter(request.getInicio())) {
             throw new ConflictException(
@@ -128,7 +95,15 @@ public class EventoService {
         }
     }
 
-    private EventoResponse toResponse(Evento evento) {
+    private EventoResponse toResponse(Evento evento, List<Sessao> sessoes) {
+        List<String> campi = sessoes.stream()
+                .map(s -> s.getEspaco().getCampus())
+                .filter(Objects::nonNull)
+                .map(c -> c.getNome())
+                .distinct()
+                .sorted()
+                .toList();
+
         return EventoResponse.builder()
                 .id(evento.getId())
                 .titulo(evento.getTitulo())
@@ -137,8 +112,8 @@ public class EventoService {
                 .inicio(evento.getInicio())
                 .fim(evento.getFim())
                 .capacidade(evento.getCapacidade())
-                .espacoId(evento.getEspaco().getId())
-                .espacoNome(evento.getEspaco().getNome())
+                .campi(campi)
+                .totalSessoes(sessoes.size())
                 .build();
     }
 }

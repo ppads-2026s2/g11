@@ -33,10 +33,7 @@ public class Evento {
     @Column(nullable = false)
     private LocalDateTime fim;
 
+    /** Público estimado do evento; as vagas reais são controladas por sessão. */
     @Column(nullable = false)
     private Integer capacidade;
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "espaco_id", nullable = false)
-    private Espaco espaco;
 }

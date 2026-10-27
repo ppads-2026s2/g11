@@ -1,0 +1,279 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { EventosService } from '../../core/eventos.service';
+import { InscricoesService } from '../../core/inscricoes.service';
+import { Evento, Inscricao, Sessao } from '../../core/models';
+import { SessoesService } from '../../core/sessoes.service';
+import { ToastService } from '../../core/toast.service';
+import { CLASSE_SITUACAO, ROTULO_SITUACAO, formatarPeriodo, localDaSessao, mensagemDeErro, normalizar } from '../../core/util';
+import { forkJoin } from 'rxjs';
+
+type FiltroStatus = 'ATIVAS' | 'CONFIRMADA' | 'EM_ESPERA' | 'CANCELADA' | 'TODAS';
+
+@Component({
+  selector: 'app-inscricoes-admin',
+  imports: [RouterLink],
+  template: `
+    <section class="page">
+      <header class="page-head">
+        <div>
+          <span class="eyebrow">Organização</span>
+          <h1>Inscrições</h1>
+          <p class="muted">Acompanhe ocupação, fila de espera e participantes de cada evento e sessão.</p>
+        </div>
+      </header>
+
+      <div class="card filters">
+        <div class="field grow">
+          <label for="evento">Evento</label>
+          <select id="evento" (change)="escolherEvento(+$any($event.target).value || null)">
+            <option value="">Selecione um evento</option>
+            @for (e of eventos(); track e.id) {
+              <option [value]="e.id" [selected]="eventoId() === e.id">{{ e.titulo }}</option>
+            }
+          </select>
+        </div>
+        @if (eventoId()) {
+          <div class="field grow">
+            <label for="sessao">Sessão</label>
+            <select id="sessao" (change)="sessaoId.set(+$any($event.target).value || null)">
+              <option value="">Todas as sessões</option>
+              @for (s of sessoes(); track s.id) {
+                <option [value]="s.id" [selected]="sessaoId() === s.id">{{ s.titulo }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="status">Situação</label>
+            <select id="status" (change)="status.set($any($event.target).value)">
+              <option value="ATIVAS">Ativas</option>
+              <option value="CONFIRMADA">Confirmadas</option>
+              <option value="EM_ESPERA">Em espera</option>
+              <option value="CANCELADA">Canceladas</option>
+              <option value="TODAS">Todas</option>
+            </select>
+          </div>
+          <div class="field grow">
+            <label for="busca">Participante</label>
+            <input id="busca" type="search" placeholder="Nome ou e-mail"
+                   [value]="busca()" (input)="busca.set($any($event.target).value)">
+          </div>
+        }
+      </div>
+
+      @if (!eventoId()) {
+        <div class="empty">
+          <h2>Escolha um evento</h2>
+          <p>Selecione um evento para ver a ocupação das sessões e a lista de inscritos.</p>
+        </div>
+      } @else if (carregando()) {
+        <div class="loading" aria-busy="true">Carregando inscrições…</div>
+      } @else if (erro()) {
+        <div class="alert erro" role="alert">{{ erro() }}</div>
+      } @else {
+        <div class="stats">
+          <div class="stat"><strong>{{ totais().confirmadas }}</strong><span>Confirmadas</span></div>
+          <div class="stat"><strong>{{ totais().espera }}</strong><span>Em fila de espera</span></div>
+          <div class="stat"><strong>{{ totais().vagas }}</strong><span>Vagas livres</span></div>
+          <div class="stat"><strong>{{ totais().canceladas }}</strong><span>Cancelamentos</span></div>
+        </div>
+
+        <div class="card table-card">
+          <div class="card-head"><h2>Ocupação por sessão</h2></div>
+          @if (sessoes().length === 0) {
+            <p class="muted">Este evento ainda não tem sessões.</p>
+          } @else {
+            <div class="table-wrap">
+              <table>
+                <caption class="sr-only">Ocupação por sessão</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Sessão</th>
+                    <th scope="col">Período</th>
+                    <th scope="col" class="num">Confirmados</th>
+                    <th scope="col" class="num">Fila</th>
+                    <th scope="col" class="num">Vagas</th>
+                    <th scope="col"><span class="sr-only">Ações</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (s of sessoes(); track s.id) {
+                    <tr>
+                      <td><strong>{{ s.titulo }}</strong><small>{{ local(s) }}</small></td>
+                      <td>{{ periodo(s.inicio, s.fim) }}</td>
+                      <td class="num">{{ s.inscritos }} / {{ s.capacidade }}</td>
+                      <td class="num">{{ s.emEspera }}</td>
+                      <td class="num">
+                        @if (s.vagasDisponiveis > 0) { {{ s.vagasDisponiveis }} } @else { <span class="badge espera">Lotada</span> }
+                      </td>
+                      <td>
+                        <div class="row-actions">
+                          <button type="button" class="btn sm secondary" (click)="sessaoId.set(s.id)">Ver inscritos</button>
+                          <a class="btn sm ghost" [routerLink]="['/admin/sessoes', s.id, 'editar']">Capacidade</a>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+
+        <h2 class="secao">
+          {{ sessaoSelecionada()?.titulo ?? 'Todas as sessões' }} · {{ filtradas().length }} inscrição(ões)
+          @if (sessaoId()) { <button type="button" class="btn sm ghost" (click)="sessaoId.set(null)">Ver todas</button> }
+        </h2>
+
+        @if (filtradas().length === 0) {
+          <div class="empty"><p>Nenhuma inscrição com esses filtros.</p></div>
+        } @else {
+          <div class="card table-card">
+            <div class="table-wrap">
+              <table>
+                <caption class="sr-only">Inscritos</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Participante</th>
+                    <th scope="col">Sessão</th>
+                    <th scope="col">Situação</th>
+                    <th scope="col">Inscrito em</th>
+                    <th scope="col"><span class="sr-only">Ações</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (i of filtradas(); track i.id) {
+                    <tr>
+                      <td><strong>{{ i.usuarioNome }}</strong><small>{{ i.usuarioEmail }}</small></td>
+                      <td>{{ i.sessaoTitulo }}</td>
+                      <td>
+                        <span [class]="'badge ' + classe[i.situacao]">{{ rotulo[i.situacao] }}</span>
+                        @if (i.situacao === 'EM_ESPERA') { <small>Posição {{ i.posicaoFila }}</small> }
+                      </td>
+                      <td>{{ dataHora(i.criadaEm) }}</td>
+                      <td>
+                        @if (i.status !== 'CANCELADA') {
+                          <div class="row-actions">
+                            <button type="button" class="btn sm danger" (click)="cancelar(i)">Cancelar</button>
+                          </div>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+      }
+    </section>
+  `,
+})
+export class InscricoesAdminComponent implements OnInit {
+  private readonly eventosApi = inject(EventosService);
+  private readonly sessoesApi = inject(SessoesService);
+  private readonly inscricoesApi = inject(InscricoesService);
+  private readonly toast = inject(ToastService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  readonly periodo = formatarPeriodo;
+  readonly local = localDaSessao;
+  readonly rotulo = ROTULO_SITUACAO;
+  readonly classe = CLASSE_SITUACAO;
+
+  readonly eventos = signal<Evento[]>([]);
+  readonly sessoes = signal<Sessao[]>([]);
+  readonly inscricoes = signal<Inscricao[]>([]);
+  readonly carregando = signal(false);
+  readonly erro = signal<string | null>(null);
+
+  readonly eventoId = signal<number | null>(null);
+  readonly sessaoId = signal<number | null>(null);
+  readonly status = signal<FiltroStatus>('ATIVAS');
+  readonly busca = signal('');
+
+  readonly sessaoSelecionada = computed(() => this.sessoes().find(s => s.id === this.sessaoId()) ?? null);
+
+  readonly totais = computed(() => {
+    const sessoes = this.sessoes();
+    return {
+      confirmadas: sessoes.reduce((t, s) => t + s.inscritos, 0),
+      espera: sessoes.reduce((t, s) => t + s.emEspera, 0),
+      vagas: sessoes.reduce((t, s) => t + s.vagasDisponiveis, 0),
+      canceladas: this.inscricoes().filter(i => i.status === 'CANCELADA').length,
+    };
+  });
+
+  readonly filtradas = computed(() => {
+    const sessao = this.sessaoId();
+    const status = this.status();
+    const termo = normalizar(this.busca());
+    return this.inscricoes().filter(i => {
+      if (sessao && i.sessaoId !== sessao) return false;
+      if (status === 'ATIVAS' && i.status === 'CANCELADA') return false;
+      if (status !== 'ATIVAS' && status !== 'TODAS' && i.status !== status) return false;
+      return !termo || normalizar(`${i.usuarioNome} ${i.usuarioEmail}`).includes(termo);
+    });
+  });
+
+  ngOnInit(): void {
+    this.eventosApi.listar().subscribe({
+      next: lista => this.eventos.set([...lista].sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR'))),
+      error: err => this.erro.set(this.toast.erro(mensagemDeErro(err, 'Não foi possível carregar os eventos.'))),
+    });
+
+    const params = this.route.snapshot.queryParamMap;
+    const eventoId = Number(params.get('eventoId'));
+    if (eventoId > 0) {
+      const sessaoId = Number(params.get('sessaoId'));
+      this.eventoId.set(eventoId);
+      this.sessaoId.set(sessaoId > 0 ? sessaoId : null);
+      this.carregar();
+    }
+  }
+
+  escolherEvento(id: number | null): void {
+    this.eventoId.set(id);
+    this.sessaoId.set(null);
+    this.router.navigate([], { queryParams: { eventoId: id }, replaceUrl: true });
+    if (id) this.carregar();
+  }
+
+  dataHora(valor: string): string {
+    return new Date(valor).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  }
+
+  cancelar(i: Inscricao): void {
+    const aviso = i.status === 'CONFIRMADA' ? ' A vaga será repassada ao primeiro da fila de espera.' : '';
+    if (!confirm(`Cancelar a inscrição de ${i.usuarioNome} em “${i.sessaoTitulo}”?${aviso}`)) return;
+    this.inscricoesApi.cancelar(i.id).subscribe({
+      next: () => {
+        this.toast.sucesso('Inscrição cancelada.');
+        this.carregar();
+      },
+      error: err => this.toast.erro(mensagemDeErro(err, 'Não foi possível cancelar a inscrição.')),
+    });
+  }
+
+  private carregar(): void {
+    const eventoId = this.eventoId();
+    if (!eventoId) return;
+    this.carregando.set(true);
+    this.erro.set(null);
+    forkJoin({
+      sessoes: this.sessoesApi.listar(eventoId),
+      inscricoes: this.inscricoesApi.doEvento(eventoId),
+    }).subscribe({
+      next: r => {
+        this.sessoes.set([...r.sessoes].sort((a, b) => a.inicio.localeCompare(b.inicio)));
+        this.inscricoes.set(r.inscricoes);
+        this.carregando.set(false);
+      },
+      error: err => {
+        this.erro.set(this.toast.erro(mensagemDeErro(err, 'Não foi possível carregar as inscrições.')));
+        this.carregando.set(false);
+      },
+    });
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "outputDirectory": "dist/g11-frontend/browser",
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://eventos-deploy.onrender.com/api/:path*" },
+    { "source": "/((?!assets/).*)", "destination": "/index.html" }
+  ]
+}

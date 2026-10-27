@@ -8,12 +8,17 @@ import com.fci.eventos.model.Espaco;
 import com.fci.eventos.model.Evento;
 import com.fci.eventos.model.Sessao;
 import com.fci.eventos.repository.EspacoRepository;
+import com.fci.eventos.model.enums.StatusInscricao;
 import com.fci.eventos.repository.EventoRepository;
+import com.fci.eventos.repository.InscricaoRepository;
 import com.fci.eventos.repository.SessaoRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -22,6 +27,8 @@ public class SessaoService {
     private final SessaoRepository sessaoRepository;
     private final EventoRepository eventoRepository;
     private final EspacoRepository espacoRepository;
+    private final InscricaoRepository inscricaoRepository;
+    private final InscricaoService inscricaoService;
 
     public SessaoResponse criar(SessaoRequest request) {
         validarDatas(request);
@@ -32,7 +39,7 @@ public class SessaoService {
         validarEspaco(espaco);
         validarCapacidade(request.getCapacidade(), espaco);
         validarDentroDoEvento(request, evento);
-        validarConflitos(request, espaco);
+        validarConflitoComSessoes(request, espaco);
 
         Sessao sessao = Sessao.builder()
                 .titulo(request.getTitulo())
@@ -47,10 +54,21 @@ public class SessaoService {
         return toResponse(sessaoRepository.save(sessao));
     }
 
-    public List<SessaoResponse> listar() {
-        return sessaoRepository.findAll()
-                .stream()
-                .map(this::toResponse)
+    public List<SessaoResponse> listar(Long eventoId) {
+        List<Sessao> sessoes = eventoId == null ? sessaoRepository.findAll() : sessaoRepository.findByEventoId(eventoId);
+
+        // Uma única consulta agregada para o quadro de vagas de todas as sessões
+        Map<Long, long[]> contagens = new HashMap<>();
+        for (Object[] linha : inscricaoRepository.contarAtivasPorSessao()) {
+            long[] c = contagens.computeIfAbsent((Long) linha[0], id -> new long[2]);
+            c[linha[1] == StatusInscricao.CONFIRMADA ? 0 : 1] = (Long) linha[2];
+        }
+
+        return sessoes.stream()
+                .map(s -> {
+                    long[] c = contagens.getOrDefault(s.getId(), new long[2]);
+                    return toResponse(s, c[0], c[1]);
+                })
                 .toList();
     }
 
@@ -58,10 +76,12 @@ public class SessaoService {
         return toResponse(buscar(id));
     }
 
+    @Transactional
     public SessaoResponse atualizar(Long id, SessaoRequest request) {
         validarDatas(request);
 
-        Sessao sessao = buscar(id);
+        Sessao sessao = sessaoRepository.buscarParaAtualizar(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Sessão não encontrada"));
         Evento evento = buscarEvento(request.getEventoId());
         Espaco espaco = buscarEspaco(request.getEspacoId());
 
@@ -80,7 +100,12 @@ public class SessaoService {
             );
         }
 
-        validarConflitoComEvento(espaco, request);
+        long confirmadas = inscricaoRepository.countBySessaoIdAndStatus(id, StatusInscricao.CONFIRMADA);
+        if (request.getCapacidade() < confirmadas) {
+            throw new ConflictException(
+                    "A capacidade não pode ser menor que o número de inscritos confirmados (" + confirmadas + ")."
+            );
+        }
 
         sessao.setTitulo(request.getTitulo());
         sessao.setDescricao(request.getDescricao());
@@ -90,14 +115,22 @@ public class SessaoService {
         sessao.setEvento(evento);
         sessao.setEspaco(espaco);
 
-        return toResponse(sessaoRepository.save(sessao));
+        Sessao salva = sessaoRepository.save(sessao);
+
+        // Se a capacidade aumentou, a fila de espera é promovida automaticamente
+        inscricaoService.preencherVagas(salva);
+
+        return toResponse(salva);
     }
 
+    @Transactional
     public void excluir(Long id) {
-        sessaoRepository.delete(buscar(id));
+        Sessao sessao = buscar(id);
+        inscricaoRepository.excluirDaSessao(id);
+        sessaoRepository.delete(sessao);
     }
 
-    private void validarConflitos(SessaoRequest request, Espaco espaco) {
+    private void validarConflitoComSessoes(SessaoRequest request, Espaco espaco) {
         if (!sessaoRepository.buscarConflitosComSessao(
                 espaco.getId(),
                 request.getInicio(),
@@ -105,20 +138,6 @@ public class SessaoService {
         ).isEmpty()) {
             throw new ConflictException(
                     "Já existe uma sessão nesse espaço durante esse horário."
-            );
-        }
-
-        validarConflitoComEvento(espaco, request);
-    }
-
-    private void validarConflitoComEvento(Espaco espaco, SessaoRequest request) {
-        if (!eventoRepository.buscarConflitosComEvento(
-                espaco.getId(),
-                request.getInicio(),
-                request.getFim()
-        ).isEmpty()) {
-            throw new ConflictException(
-                    "O espaço já está reservado por um evento nesse horário."
             );
         }
     }
@@ -170,6 +189,15 @@ public class SessaoService {
     }
 
     private SessaoResponse toResponse(Sessao sessao) {
+        if (sessao.getId() == null) {
+            return toResponse(sessao, 0, 0);
+        }
+        return toResponse(sessao,
+                inscricaoRepository.countBySessaoIdAndStatus(sessao.getId(), StatusInscricao.CONFIRMADA),
+                inscricaoRepository.countBySessaoIdAndStatus(sessao.getId(), StatusInscricao.EM_ESPERA));
+    }
+
+    private SessaoResponse toResponse(Sessao sessao, long inscritos, long emEspera) {
         return SessaoResponse.builder()
                 .id(sessao.getId())
                 .titulo(sessao.getTitulo())
@@ -181,6 +209,12 @@ public class SessaoService {
                 .eventoTitulo(sessao.getEvento().getTitulo())
                 .espacoId(sessao.getEspaco().getId())
                 .espacoNome(sessao.getEspaco().getNome())
+                .espacoTipo(sessao.getEspaco().getTipo() == null ? null : sessao.getEspaco().getTipo().name())
+                .campusId(sessao.getEspaco().getCampus() == null ? null : sessao.getEspaco().getCampus().getId())
+                .campusNome(sessao.getEspaco().getCampus() == null ? null : sessao.getEspaco().getCampus().getNome())
+                .inscritos(inscritos)
+                .emEspera(emEspera)
+                .vagasDisponiveis(Math.max(0, sessao.getCapacidade() - inscritos))
                 .build();
     }
 }

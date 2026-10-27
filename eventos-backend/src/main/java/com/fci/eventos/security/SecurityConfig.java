@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
@@ -43,6 +44,16 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        // Sem isso, um 400/409 lançado na requisição vira 403 ao ser redirecionado para /error
+                        .requestMatchers("/error").permitAll()
+                        // Participante: inscrever-se, cancelar e consultar as próprias inscrições
+                        .requestMatchers(HttpMethod.POST, "/api/sessoes/*/inscricoes").authenticated()
+                        .requestMatchers("/api/inscricoes/**").authenticated()
+                        // Organizador (ADMIN): lista de inscritos por sessão e por evento
+                        .requestMatchers(HttpMethod.GET, "/api/sessoes/*/inscricoes", "/api/eventos/*/inscricoes").hasRole("ADMIN")
+                        // Catálogo: leitura para qualquer usuário logado, escrita só para o organizador
+                        .requestMatchers(HttpMethod.GET, "/api/eventos/**", "/api/sessoes/**", "/api/espacos/**", "/api/campi/**").authenticated()
+                        .requestMatchers("/api/eventos/**", "/api/sessoes/**", "/api/espacos/**", "/api/campi/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .authenticationProvider(authenticationProvider())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
