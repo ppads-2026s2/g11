@@ -26,6 +26,9 @@ public class InscricaoResponse {
     private LocalDateTime criadaEm;
     private LocalDateTime atualizadaEm;
 
+    private boolean presente;
+    private LocalDateTime presenteEm;
+
     private Long sessaoId;
     private String sessaoTitulo;
     private LocalDateTime sessaoInicio;
@@ -39,3 +42,4 @@ public class InscricaoResponse {
     private String usuarioNome;
     private String usuarioEmail;
 }
+
