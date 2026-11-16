@@ -33,6 +33,7 @@ import { AuthService } from '../core/auth.service';
             <a routerLink="/admin/eventos" routerLinkActive="ativo">Gerenciar eventos</a>
             <a routerLink="/admin/sessoes" routerLinkActive="ativo">Gerenciar sessões</a>
             <a routerLink="/admin/inscricoes" routerLinkActive="ativo">Inscrições</a>
+            <a routerLink="/admin/relatorios" routerLinkActive="ativo">Relatórios e certificados</a>
             <a routerLink="/admin/espacos" routerLinkActive="ativo">Espaços</a>
             <a routerLink="/admin/disponibilidade" routerLinkActive="ativo">Disponibilidade</a>
           }
