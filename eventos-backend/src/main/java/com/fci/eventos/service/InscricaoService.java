@@ -132,6 +132,27 @@ public class InscricaoService {
         return promovidas;
     }
 
+    /** Registra o check-in de uma inscrição confirmada. Operação exclusiva do organizador. */
+    @Transactional
+    public InscricaoResponse registrarPresenca(Long inscricaoId) {
+        Inscricao inscricao = inscricaoRepository.findById(inscricaoId)
+                .orElseThrow(() -> new ResourceNotFoundException("Inscrição não encontrada"));
+
+        if (inscricao.getStatus() != CONFIRMADA) {
+            throw new ConflictException("Somente participantes com inscrição confirmada podem ter presença registrada.");
+        }
+        if (inscricao.isPresente()) {
+            throw new ConflictException("A presença deste participante já foi registrada.");
+        }
+
+        LocalDateTime agora = relogio.agora();
+        inscricao.setPresente(true);
+        inscricao.setPresenteEm(agora);
+        inscricao.setAtualizadaEm(agora);
+        inscricaoRepository.save(inscricao);
+        return toResponse(inscricao, Map.of(), agora);
+    }
+
     @Transactional(readOnly = true)
     public List<InscricaoResponse> minhas(String email) {
         Usuario usuario = buscarUsuario(email);
@@ -205,6 +226,8 @@ public class InscricaoService {
                 .posicaoFila(inscricao.getStatus() == EM_ESPERA ? filaDaSessao.get(inscricao.getId()) : null)
                 .criadaEm(inscricao.getCriadaEm())
                 .atualizadaEm(inscricao.getAtualizadaEm())
+                .presente(inscricao.isPresente())
+                .presenteEm(inscricao.getPresenteEm())
                 .sessaoId(sessao.getId())
                 .sessaoTitulo(sessao.getTitulo())
                 .sessaoInicio(sessao.getInicio())
@@ -219,3 +242,4 @@ public class InscricaoService {
                 .build();
     }
 }
+
