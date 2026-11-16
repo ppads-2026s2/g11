@@ -74,6 +74,10 @@ export const routes: Routes = [
             loadComponent: () => import('./pages/admin/inscricoes-admin.component').then(m => m.InscricoesAdminComponent),
           },
           {
+            path: 'relatorios',
+            loadComponent: () => import('./pages/admin/relatorios-admin.component').then(m => m.RelatoriosAdminComponent),
+          },
+          {
             path: 'espacos',
             loadComponent: () => import('./pages/admin/espacos-admin.component').then(m => m.EspacosAdminComponent),
           },
