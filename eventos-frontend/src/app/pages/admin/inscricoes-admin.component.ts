@@ -138,6 +138,7 @@ type FiltroStatus = 'ATIVAS' | 'CONFIRMADA' | 'EM_ESPERA' | 'CANCELADA' | 'TODAS
                     <th scope="col">Sessão</th>
                     <th scope="col">Situação</th>
                     <th scope="col">Inscrito em</th>
+                    <th scope="col">Presença</th>
                     <th scope="col"><span class="sr-only">Ações</span></th>
                   </tr>
                 </thead>
@@ -152,8 +153,21 @@ type FiltroStatus = 'ATIVAS' | 'CONFIRMADA' | 'EM_ESPERA' | 'CANCELADA' | 'TODAS
                       </td>
                       <td>{{ dataHora(i.criadaEm) }}</td>
                       <td>
+                        @if (i.presente) {
+                          <span class="badge sucesso">Presente</span>
+                          @if (i.presenteEm) { <small>{{ dataHora(i.presenteEm) }}</small> }
+                        } @else if (i.status === 'CONFIRMADA') {
+                          <span class="badge espera">Pendente</span>
+                        } @else {
+                          <span class="muted">—</span>
+                        }
+                      </td>
+                      <td>
                         @if (i.status !== 'CANCELADA') {
                           <div class="row-actions">
+                            @if (i.status === 'CONFIRMADA' && !i.presente) {
+                              <button type="button" class="btn sm secondary" (click)="registrarPresenca(i)">Registrar presença</button>
+                            }
                             <button type="button" class="btn sm danger" (click)="cancelar(i)">Cancelar</button>
                           </div>
                         }
@@ -242,6 +256,17 @@ export class InscricoesAdminComponent implements OnInit {
 
   dataHora(valor: string): string {
     return new Date(valor).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  }
+
+  registrarPresenca(i: Inscricao): void {
+    if (!confirm(`Registrar a presença de ${i.usuarioNome} em “${i.sessaoTitulo}”?`)) return;
+    this.inscricoesApi.registrarPresenca(i.id).subscribe({
+      next: () => {
+        this.toast.sucesso('Presença registrada com sucesso.');
+        this.carregar();
+      },
+      error: err => this.toast.erro(mensagemDeErro(err, 'Não foi possível registrar a presença.')),
+    });
   }
 
   cancelar(i: Inscricao): void {
