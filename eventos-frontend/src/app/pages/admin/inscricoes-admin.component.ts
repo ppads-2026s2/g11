@@ -168,6 +168,9 @@ type FiltroStatus = 'ATIVAS' | 'CONFIRMADA' | 'EM_ESPERA' | 'CANCELADA' | 'TODAS
                             @if (i.status === 'CONFIRMADA' && !i.presente) {
                               <button type="button" class="btn sm secondary" (click)="registrarPresenca(i)">Registrar presença</button>
                             }
+                            @if (i.status === 'CONFIRMADA' && i.presente) {
+                              <button type="button" class="btn sm secondary" (click)="emitirCertificado(i)">Certificado PDF</button>
+                            }
                             <button type="button" class="btn sm danger" (click)="cancelar(i)">Cancelar</button>
                           </div>
                         }
@@ -256,6 +259,13 @@ export class InscricoesAdminComponent implements OnInit {
 
   dataHora(valor: string): string {
     return new Date(valor).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  }
+
+  emitirCertificado(i: Inscricao): void {
+    this.inscricoesApi.certificadoAluno(i.eventoId, i.id).subscribe({
+      next: blob => { const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `certificado-aluno-${i.id}.pdf`; a.click(); URL.revokeObjectURL(url); },
+      error: err => this.toast.erro(mensagemDeErro(err, 'Não foi possível emitir o certificado.')),
+    });
   }
 
   registrarPresenca(i: Inscricao): void {
