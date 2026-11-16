@@ -51,6 +51,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/inscricoes/**").authenticated()
                         // Organizador (ADMIN): lista de inscritos por sessão e por evento
                         .requestMatchers(HttpMethod.GET, "/api/sessoes/*/inscricoes", "/api/eventos/*/inscricoes").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/inscricoes/*/presenca").hasRole("ADMIN")
                         // Catálogo: leitura para qualquer usuário logado, escrita só para o organizador
                         .requestMatchers(HttpMethod.GET, "/api/eventos/**", "/api/sessoes/**", "/api/espacos/**", "/api/campi/**").authenticated()
                         .requestMatchers("/api/eventos/**", "/api/sessoes/**", "/api/espacos/**", "/api/campi/**").hasRole("ADMIN")
