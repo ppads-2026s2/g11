@@ -26,6 +26,10 @@ export class InscricoesService {
     return this.http.get<Inscricao[]>(`${API_URL}/eventos/${eventoId}/inscricoes`);
   }
 
+  certificadoAluno(eventoId: number, inscricaoId: number) {
+    return this.http.get(`${API_URL}/eventos/${eventoId}/certificados/inscricoes/${inscricaoId}`, { responseType: 'blob' });
+  }
+
   /** Registra o check-in de uma inscrição confirmada (ação exclusiva de ADMIN). */
   registrarPresenca(id: number) {
     return this.http.post<Inscricao>(`${API_URL}/inscricoes/${id}/presenca`, {});
