@@ -118,6 +118,10 @@ export interface Inscricao {
   posicaoFila: number | null;
   criadaEm: string;
   atualizadaEm: string;
+  /** Indica se o participante já realizou o check-in. */
+  presente: boolean;
+  /** Data e hora em que a presença foi registrada; nulo enquanto pendente. */
+  presenteEm: string | null;
   sessaoId: number;
   sessaoTitulo: string;
   sessaoInicio: string;

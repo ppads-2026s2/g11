@@ -25,4 +25,9 @@ export class InscricoesService {
   doEvento(eventoId: number) {
     return this.http.get<Inscricao[]>(`${API_URL}/eventos/${eventoId}/inscricoes`);
   }
+
+  /** Registra o check-in de uma inscrição confirmada (ação exclusiva de ADMIN). */
+  registrarPresenca(id: number) {
+    return this.http.post<Inscricao>(`${API_URL}/inscricoes/${id}/presenca`, {});
+  }
 }
