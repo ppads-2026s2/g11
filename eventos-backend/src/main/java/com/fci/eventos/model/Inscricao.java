@@ -37,4 +37,13 @@ public class Inscricao {
 
     @Column(name = "atualizada_em", nullable = false)
     private LocalDateTime atualizadaEm;
+
+    /** Registro de check-in do participante pelo organizador. */
+    @Column(name = "presente", nullable = false)
+    @Builder.Default
+    private boolean presente = false;
+
+    @Column(name = "presente_em")
+    private LocalDateTime presenteEm;
 }
+
