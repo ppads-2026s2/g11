@@ -15,6 +15,8 @@ public interface SessaoRepository extends JpaRepository<Sessao, Long> {
 
     List<Sessao> findByEventoId(Long eventoId);
 
+    List<Sessao> findByEventoIdOrderByInicioAsc(Long eventoId);
+
     /** SELECT ... FOR UPDATE: serializa inscrições/cancelamentos concorrentes na mesma sessão. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM Sessao s WHERE s.id = :id")
@@ -48,3 +50,4 @@ public interface SessaoRepository extends JpaRepository<Sessao, Long> {
             @Param("fim") LocalDateTime fim
     );
 }
+
