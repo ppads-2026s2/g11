@@ -48,6 +48,10 @@ BEGIN
     END IF;
 
     IF to_regclass('inscricoes') IS NOT NULL THEN
+        -- Campos do registro de presença (check-in), adicionados sem perder inscrições existentes.
+        ALTER TABLE inscricoes ADD COLUMN IF NOT EXISTS presente BOOLEAN NOT NULL DEFAULT FALSE;
+        ALTER TABLE inscricoes ADD COLUMN IF NOT EXISTS presente_em TIMESTAMP(6);
+
         -- Impede, no próprio banco, duas inscrições ativas do mesmo usuário na mesma sessão.
         CREATE UNIQUE INDEX IF NOT EXISTS uk_inscricao_ativa
             ON inscricoes (usuario_id, sessao_id) WHERE status <> 'CANCELADA';
