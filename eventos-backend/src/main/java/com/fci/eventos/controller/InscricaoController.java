@@ -33,6 +33,12 @@ public class InscricaoController {
         return ResponseEntity.ok(inscricaoService.cancelar(id, auth.getName(), ehOrganizador(auth)));
     }
 
+    /** Check-in realizado pelo organizador no momento da chegada do participante. */
+    @PostMapping("/inscricoes/{id}/presenca")
+    public ResponseEntity<InscricaoResponse> registrarPresenca(@PathVariable Long id) {
+        return ResponseEntity.ok(inscricaoService.registrarPresenca(id));
+    }
+
     /** Gestão (organizador): restrito a ADMIN no SecurityConfig. */
     @GetMapping("/sessoes/{sessaoId}/inscricoes")
     public ResponseEntity<List<InscricaoResponse>> daSessao(@PathVariable Long sessaoId) {
@@ -48,3 +54,4 @@ public class InscricaoController {
         return auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
     }
 }
+
