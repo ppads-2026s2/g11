@@ -49,6 +49,8 @@ public class SecurityConfig {
                         // Participante: inscrever-se, cancelar e consultar as próprias inscrições
                         .requestMatchers(HttpMethod.POST, "/api/sessoes/*/inscricoes").authenticated()
                         .requestMatchers("/api/inscricoes/**").authenticated()
+                        // Certificados, relatórios e cadastro de palestrantes/voluntários: somente ADMIN
+                        .requestMatchers("/api/eventos/*/relatorios", "/api/eventos/*/participantes", "/api/eventos/*/certificados/**").hasRole("ADMIN")
                         // Organizador (ADMIN): lista de inscritos por sessão e por evento
                         .requestMatchers(HttpMethod.GET, "/api/sessoes/*/inscricoes", "/api/eventos/*/inscricoes").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/inscricoes/*/presenca").hasRole("ADMIN")
@@ -96,3 +98,4 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 }
+
