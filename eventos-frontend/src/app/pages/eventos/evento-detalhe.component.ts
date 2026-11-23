@@ -5,7 +5,8 @@ import { catchError, forkJoin, of, switchMap } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { EventosService } from '../../core/eventos.service';
 import { InscricoesService } from '../../core/inscricoes.service';
-import { Evento, Inscricao, Participacao, Sessao } from '../../core/models';
+import { Evento, Inscricao, Material, Participacao, Sessao } from '../../core/models';
+import { MateriaisService } from '../../core/materiais.service';
 import { ParticipacoesService } from '../../core/participacoes.service';
 import { SessoesService } from '../../core/sessoes.service';
 import { ToastService } from '../../core/toast.service';
@@ -13,11 +14,12 @@ import {
   ROTULO_ESTADO, estadoDoEvento, formatarPeriodo, inscricaoAtiva, locaisDoEvento, localDaSessao, mensagemDeErro,
 } from '../../core/util';
 import { EadValidacaoComponent } from '../../shared/ead-validacao.component';
+import { MateriaisEventoComponent } from '../../shared/materiais-evento.component';
 import { InscricaoAcaoComponent } from '../../shared/inscricao-acao.component';
 
 @Component({
   selector: 'app-evento-detalhe',
-  imports: [RouterLink, DatePipe, InscricaoAcaoComponent, EadValidacaoComponent],
+  imports: [RouterLink, DatePipe, InscricaoAcaoComponent, EadValidacaoComponent, MateriaisEventoComponent],
   template: `
     <section class="page">
       <a class="voltar" routerLink="/eventos">← Voltar para eventos</a>
@@ -71,6 +73,8 @@ import { InscricaoAcaoComponent } from '../../shared/inscricao-acao.component';
                   </section>
                 }
               }
+
+              <app-materiais-evento [materiais]="materiais()" />
             </div>
 
             @if (auth.ehAdmin()) {
@@ -79,6 +83,7 @@ import { InscricaoAcaoComponent } from '../../shared/inscricao-acao.component';
                 <a class="btn primary full" [routerLink]="['/admin/eventos', e.id, 'editar']">Editar evento</a>
                 <a class="btn secondary full" routerLink="/admin/sessoes/novo" [queryParams]="{ eventoId: e.id }">Adicionar sessão</a>
                 <a class="btn ghost full" routerLink="/admin/inscricoes" [queryParams]="{ eventoId: e.id }">Gerenciar inscrições</a>
+                <a class="btn ghost full" routerLink="/admin/materiais" [queryParams]="{ eventoId: e.id }">Materiais</a>
               </aside>
             }
           </div>
@@ -111,6 +116,9 @@ export class EventoDetalheComponent implements OnInit {
   /** Participações EaD/presenciais do usuário, por sessão. */
   readonly participacoes = signal<Map<number, Participacao>>(new Map());
   private readonly participacoesApi = inject(ParticipacoesService);
+  private readonly materiaisApi = inject(MateriaisService);
+  /** Materiais publicados (o organizador recebe também os rascunhos, filtrados aqui). */
+  readonly materiais = signal<Material[]>([]);
 
   /** Sessões agrupadas por dia (eventos podem durar vários dias). */
   readonly dias = computed(() => {
@@ -136,6 +144,7 @@ export class EventoDetalheComponent implements OnInit {
         sessoes: this.sessoesApi.listar(evento.id).pipe(catchError(() => of([] as Sessao[]))),
         minhas: this.inscricoesApi.minhas().pipe(catchError(() => of([] as Inscricao[]))),
         participacoes: this.participacoesApi.minhas().pipe(catchError(() => of([] as Participacao[]))),
+        materiais: this.materiaisApi.listar(evento.id).pipe(catchError(() => of([] as Material[]))),
       })),
     ).subscribe({
       next: r => {
@@ -143,6 +152,7 @@ export class EventoDetalheComponent implements OnInit {
         this.sessoes.set(r.sessoes);
         this.minhas.set(this.indexar(r.minhas));
         this.participacoes.set(new Map(r.participacoes.map(x => [x.sessaoId, x])));
+        this.materiais.set(r.materiais.filter(m => m.publicado));
         this.carregando.set(false);
       },
       error: err => {

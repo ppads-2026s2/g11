@@ -4,10 +4,11 @@ import { EventosService } from '../../core/eventos.service';
 import { InscricoesService } from '../../core/inscricoes.service';
 import { Evento, Inscricao, Participacao, Sessao } from '../../core/models';
 import { ParticipacoesService } from '../../core/participacoes.service';
+import { CertificadosRelatoriosService } from '../../core/certificados-relatorios.service';
 import { SessoesService } from '../../core/sessoes.service';
 import { ToastService } from '../../core/toast.service';
 import {
-  CLASSE_SITUACAO, ROTULO_MODALIDADE, ROTULO_SITUACAO, formatarPeriodo, localDaSessao, mensagemDeErro, normalizar,
+  CLASSE_SITUACAO, ROTULO_MODALIDADE, ROTULO_SITUACAO, baixarArquivo, formatarPeriodo, localDaSessao, mensagemDeErro, normalizar,
 } from '../../core/util';
 import { forkJoin } from 'rxjs';
 
@@ -241,6 +242,7 @@ type FiltroStatus = 'ATIVAS' | 'CONFIRMADA' | 'EM_ESPERA' | 'CANCELADA' | 'TODAS
                       <td>{{ dataHora(p.registradaEm) }}</td>
                       <td>
                         <div class="row-actions">
+                          <button type="button" class="btn sm secondary" (click)="certificadoParticipacao(p)">Certificado PDF</button>
                           <button type="button" class="btn sm danger" (click)="removerParticipacao(p)">Remover</button>
                         </div>
                       </td>
@@ -261,6 +263,7 @@ export class InscricoesAdminComponent implements OnInit {
   private readonly inscricoesApi = inject(InscricoesService);
   private readonly toast = inject(ToastService);
   private readonly participacoesApi = inject(ParticipacoesService);
+  private readonly certificadosApi = inject(CertificadosRelatoriosService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -346,7 +349,7 @@ export class InscricoesAdminComponent implements OnInit {
 
   emitirCertificado(i: Inscricao): void {
     this.inscricoesApi.certificadoAluno(i.eventoId, i.id).subscribe({
-      next: blob => { const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `certificado-aluno-${i.id}.pdf`; a.click(); URL.revokeObjectURL(url); },
+      next: blob => baixarArquivo(blob, `certificado-${i.usuarioNome}.pdf`),
       error: err => this.toast.erro(mensagemDeErro(err, 'Não foi possível emitir o certificado.')),
     });
   }
@@ -401,6 +404,13 @@ export class InscricoesAdminComponent implements OnInit {
         this.registrando.set(false);
         this.toast.erro(mensagemDeErro(err, 'Não foi possível registrar a presença.'));
       },
+    });
+  }
+
+  certificadoParticipacao(p: Participacao): void {
+    this.certificadosApi.certificadoParticipacao(p.id).subscribe({
+      next: blob => baixarArquivo(blob, `certificado-${p.nome}.pdf`),
+      error: err => this.toast.erro(mensagemDeErro(err, 'Não foi possível emitir o certificado.')),
     });
   }
 

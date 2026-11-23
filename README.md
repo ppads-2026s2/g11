@@ -18,6 +18,13 @@ que consome a API Spring Boot em `../eventos-backend`.
 | CRUD de sessões | `/admin/sessoes`, `/novo`, `/:id/editar` | `/api/sessoes` |
 | Campi e espaços (cadastro, edição, desativação) | `/admin/espacos` | `/api/campi`, `/api/espacos` |
 | Consulta de disponibilidade por campus | `/admin/disponibilidade` | calculada a partir de espaços e sessões |
+| **Sprint 4** · Check-in dos inscritos, presença sem inscrição e EaD | `/admin/inscricoes`, `/eventos/:id` | `/api/inscricoes/{id}/presenca`, `/api/sessoes/{id}/participacoes[/ead]` |
+| **Sprint 4** · Materiais (fotos, slides, links) com publicação | `/admin/materiais`, `/eventos/:id` | `/api/eventos/{id}/materiais`, `/api/materiais/{id}/...` |
+| **Sprint 4** · Certificados (alunos, EaD, palestrantes, voluntários) | `/minhas-inscricoes`, `/admin/relatorios` | `/api/inscricoes/{id}/certificado`, `/api/participacoes/{id}/certificado`, `/api/eventos/{id}/certificados/...` |
+| **Sprint 4** · Relatórios de inscrições, presenças e participação | `/admin/relatorios` | `/api/eventos/{id}/relatorios` |
+
+Documentação da entrega: [Documento de implantação](docs/DOCUMENTO-DE-IMPLANTACAO.md) ·
+[Documento de uso](docs/DOCUMENTO-DE-USO.md).
 
 As telas `/admin/**` só aparecem e só abrem para usuários com `role = ADMIN` (exibido como **Organizador**);
 os demais usuários são **Participantes**. O backend também aplica essa regra: criar/editar/excluir eventos,

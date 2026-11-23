@@ -9,7 +9,11 @@ export interface RelatorioEvento {
   eventoId: number; eventoTitulo: string; totalInscricoes: number; confirmadas: number;
   emEspera: number; canceladas: number; presentes: number; ausentes: number;
   percentualPresenca: number;
-  sessoes: { sessaoId: number; sessaoTitulo: string; inscricoes: number; confirmadas: number; presentes: number; ausentes: number }[];
+  presentesSemInscricao: number; participantesEad: number; totalParticipantes: number; materiaisPublicados: number;
+  sessoes: {
+    sessaoId: number; sessaoTitulo: string; inscricoes: number; confirmadas: number; presentes: number; ausentes: number;
+    semInscricao: number; ead: number; totalParticipantes: number;
+  }[];
   participantes: ParticipanteEvento[];
 }
 @Injectable({ providedIn: 'root' })
@@ -22,6 +26,14 @@ export class CertificadosRelatoriosService {
   }
   certificadoAluno(eventoId: number, inscricaoId: number) {
     return this.http.get(`${API_URL}/eventos/${eventoId}/certificados/inscricoes/${inscricaoId}`, { responseType: 'blob' });
+  }
+  /** Certificado de uma inscrição com presença (o próprio aluno ou o organizador). */
+  certificadoInscricao(inscricaoId: number) {
+    return this.http.get(`${API_URL}/inscricoes/${inscricaoId}/certificado`, { responseType: 'blob' });
+  }
+  /** Certificado de participação sem inscrição ou EaD (o próprio participante ou o organizador). */
+  certificadoParticipacao(participacaoId: number) {
+    return this.http.get(`${API_URL}/participacoes/${participacaoId}/certificado`, { responseType: 'blob' });
   }
   certificadoParticipante(eventoId: number, participanteId: number) {
     return this.http.get(`${API_URL}/eventos/${eventoId}/certificados/participantes/${participanteId}`, { responseType: 'blob' });

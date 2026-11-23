@@ -3,8 +3,11 @@ import { RouterLink } from '@angular/router';
 import { InscricoesService } from '../../core/inscricoes.service';
 import { Inscricao, Participacao } from '../../core/models';
 import { ParticipacoesService } from '../../core/participacoes.service';
+import { CertificadosRelatoriosService } from '../../core/certificados-relatorios.service';
 import { ToastService } from '../../core/toast.service';
-import { CLASSE_SITUACAO, ROTULO_MODALIDADE, ROTULO_SITUACAO, formatarPeriodo, localDaSessao, mensagemDeErro } from '../../core/util';
+import {
+  CLASSE_SITUACAO, ROTULO_MODALIDADE, ROTULO_SITUACAO, baixarArquivo, formatarPeriodo, localDaSessao, mensagemDeErro,
+} from '../../core/util';
 
 type Aba = 'proximas' | 'historico';
 
@@ -87,13 +90,15 @@ type Aba = 'proximas' | 'historico';
                       @if (i.presente) { <small class="presenca-ok">✓ Presença registrada</small> }
                     </td>
                     <td>
-                      @if (i.situacao === 'CONFIRMADA' || i.situacao === 'EM_ESPERA') {
-                        <div class="row-actions">
+                      <div class="row-actions">
+                        @if (i.presente) {
+                          <button type="button" class="btn sm secondary" (click)="certificadoInscricao(i)">Certificado</button>
+                        } @else if (i.situacao === 'CONFIRMADA' || i.situacao === 'EM_ESPERA') {
                           <button type="button" class="btn sm danger" [disabled]="cancelando() === i.id" (click)="cancelar(i)">
                             {{ i.situacao === 'CONFIRMADA' ? 'Cancelar' : 'Sair da fila' }}
                           </button>
-                        </div>
-                      }
+                        }
+                      </div>
                     </td>
                   </tr>
                 }
@@ -115,6 +120,7 @@ type Aba = 'proximas' | 'historico';
                   <th scope="col">Quando</th>
                   <th scope="col">Modalidade</th>
                   <th scope="col">Registrada em</th>
+                  <th scope="col"><span class="sr-only">Certificado</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -124,6 +130,7 @@ type Aba = 'proximas' | 'historico';
                     <td>{{ periodo(p.sessaoInicio, p.sessaoFim) }}</td>
                     <td><span class="badge sucesso">{{ rotuloModalidade[p.modalidade] }}</span></td>
                     <td>{{ dataHora(p.registradaEm) }}</td>
+                    <td><div class="row-actions"><button type="button" class="btn sm secondary" (click)="certificadoParticipacao(p)">Certificado</button></div></td>
                   </tr>
                 }
               </tbody>
@@ -141,6 +148,7 @@ export class MinhasInscricoesComponent implements OnInit {
   readonly periodo = formatarPeriodo;
   readonly rotuloModalidade = ROTULO_MODALIDADE;
   private readonly participacoesApi = inject(ParticipacoesService);
+  private readonly certificadosApi = inject(CertificadosRelatoriosService);
   readonly participacoes = signal<Participacao[]>([]);
   readonly local = localDaSessao;
   readonly rotulo = ROTULO_SITUACAO;
@@ -168,6 +176,20 @@ export class MinhasInscricoesComponent implements OnInit {
 
   total(situacao: string): number {
     return this.inscricoes().filter(i => i.situacao === situacao).length;
+  }
+
+  certificadoInscricao(i: Inscricao): void {
+    this.certificadosApi.certificadoInscricao(i.id).subscribe({
+      next: blob => baixarArquivo(blob, `certificado-${i.sessaoTitulo}.pdf`),
+      error: err => this.toast.erro(mensagemDeErro(err, 'Não foi possível emitir o certificado.')),
+    });
+  }
+
+  certificadoParticipacao(p: Participacao): void {
+    this.certificadosApi.certificadoParticipacao(p.id).subscribe({
+      next: blob => baixarArquivo(blob, `certificado-${p.sessaoTitulo}.pdf`),
+      error: err => this.toast.erro(mensagemDeErro(err, 'Não foi possível emitir o certificado.')),
+    });
   }
 
   dataHora(valor: string): string {

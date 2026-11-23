@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { AbstractControl, FormGroup, ValidatorFn } from '@angular/forms';
-import { SituacaoInscricao, TipoEspaco } from './models';
+import { SituacaoInscricao, TipoEspaco, TipoMaterial } from './models';
 
 /* ------------------------------------------------------------------ */
 /* Erros da API                                                        */
@@ -181,6 +181,44 @@ export const ROTULO_MODALIDADE: Record<string, string> = {
   PRESENCIAL_SEM_INSCRICAO: 'Presencial (sem inscrição)',
   EAD_YOUTUBE: 'EaD · TV Mackenzie',
 };
+
+/* ------------------------------------------------------------------ */
+/* Materiais e arquivos                                                */
+/* ------------------------------------------------------------------ */
+
+export const TIPOS_MATERIAL: TipoMaterial[] = ['FOTO', 'SLIDES', 'VIDEO', 'DOCUMENTO', 'LINK', 'OUTRO'];
+
+export const ROTULO_TIPO_MATERIAL: Record<TipoMaterial, string> = {
+  FOTO: 'Foto',
+  SLIDES: 'Slides',
+  VIDEO: 'Vídeo',
+  DOCUMENTO: 'Documento',
+  LINK: 'Link',
+  OUTRO: 'Outro',
+};
+
+export function tamanhoLegivel(bytes: number | null | undefined): string {
+  if (!bytes) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+}
+
+/** Faz o navegador salvar um arquivo recebido da API (PDF, CSV...). */
+export function baixarArquivo(blob: Blob, nome: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nome;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** CSV com ";" e BOM, que o Excel em português abre corretamente. */
+export function baixarCsv(nome: string, linhas: (string | number)[][]): void {
+  const csv = '\uFEFF' + linhas.map(l => l.map(v => `"${String(v).replaceAll('"', '""')}"`).join(';')).join('\r\n');
+  baixarArquivo(new Blob([csv], { type: 'text/csv;charset=utf-8' }), nome);
+}
 
 /* ------------------------------------------------------------------ */
 /* Texto                                                               */

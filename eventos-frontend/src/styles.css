@@ -344,6 +344,18 @@ tr.inativo td { color: var(--muted); }
 .link-btn { border: 0; background: none; color: var(--muted); text-decoration: underline; font-size: 0.75rem; padding: 0 4px; }
 .link-btn:hover { color: var(--red); }
 
+/* ------------------------------------------------------- Materiais */
+
+.materiais-titulo { margin-top: 30px; }
+.galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.galeria-item { display: grid; gap: 6px; text-decoration: none; color: var(--muted); font-size: 0.8rem; }
+.galeria-item img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); background: #eef2f0; }
+.galeria-item:hover img { box-shadow: var(--shadow); }
+.materiais-lista { display: grid; gap: 4px; }
+.materiais-lista li { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.materiais-lista p { font-size: 0.82rem; margin-top: 2px; }
+@media (max-width: 600px) { .materiais-lista li { grid-template-columns: 1fr; } }
+
 /* ------------------------------------------------- Pop-up de erro */
 
 .modal-fundo {

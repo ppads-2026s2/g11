@@ -161,3 +161,33 @@ export interface Participacao {
   eventoId: number;
   eventoTitulo: string;
 }
+
+export type TipoMaterial = 'FOTO' | 'SLIDES' | 'VIDEO' | 'DOCUMENTO' | 'LINK' | 'OUTRO';
+
+/** Material do evento: arquivo enviado (temArquivo) ou link externo (url). */
+export interface Material {
+  id: number;
+  eventoId: number;
+  sessaoId: number | null;
+  sessaoTitulo: string | null;
+  titulo: string;
+  descricao: string | null;
+  tipo: TipoMaterial;
+  url: string | null;
+  nomeArquivo: string | null;
+  contentType: string | null;
+  tamanho: number | null;
+  temArquivo: boolean;
+  publicado: boolean;
+  criadoEm: string;
+  publicadoEm: string | null;
+}
+
+export interface MaterialRequest {
+  titulo: string;
+  descricao: string;
+  tipo: TipoMaterial;
+  sessaoId: number | null;
+  url: string;
+  publicar: boolean;
+}
