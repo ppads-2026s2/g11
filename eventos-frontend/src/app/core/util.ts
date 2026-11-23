@@ -177,6 +177,11 @@ export function inscricaoAtiva(i: { status: string }): boolean {
   return i.status === 'CONFIRMADA' || i.status === 'EM_ESPERA';
 }
 
+export const ROTULO_MODALIDADE: Record<string, string> = {
+  PRESENCIAL_SEM_INSCRICAO: 'Presencial (sem inscrição)',
+  EAD_YOUTUBE: 'EaD · TV Mackenzie',
+};
+
 /* ------------------------------------------------------------------ */
 /* Texto                                                               */
 /* ------------------------------------------------------------------ */

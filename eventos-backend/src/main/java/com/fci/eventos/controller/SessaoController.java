@@ -9,7 +9,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/sessoes")
@@ -44,5 +46,13 @@ public class SessaoController {
     public ResponseEntity<Void> excluir(@PathVariable Long id) {
         sessaoService.excluir(id);
         return ResponseEntity.noContent().build();
+    }
+
+    /** Organizador: código EaD exibido na transmissão (não vai na listagem pública). */
+    @GetMapping("/{id}/codigo-ead")
+    public ResponseEntity<Map<String, String>> codigoEad(@PathVariable Long id) {
+        Map<String, String> corpo = new HashMap<>();
+        corpo.put("codigo", sessaoService.codigoEad(id));
+        return ResponseEntity.ok(corpo);
     }
 }

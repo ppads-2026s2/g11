@@ -23,6 +23,10 @@ public class SessaoResponse {
     private Long campusId;
     private String campusNome;
 
+    /** Transmissão pela TV Mackenzie (YouTube); o código EaD só é exposto ao organizador. */
+    private String transmissaoUrl;
+    private Boolean eadHabilitado;
+
     /** Inscrições confirmadas, pessoas na fila e vagas restantes. */
     private Long inscritos;
     private Long emEspera;

@@ -49,6 +49,8 @@ public class SessaoService {
                 .capacidade(request.getCapacidade())
                 .evento(evento)
                 .espaco(espaco)
+                .transmissaoUrl(textoOuNulo(request.getTransmissaoUrl()))
+                .codigoEad(codigoOuNulo(request.getCodigoEad()))
                 .build();
 
         return toResponse(sessaoRepository.save(sessao));
@@ -114,6 +116,8 @@ public class SessaoService {
         sessao.setCapacidade(request.getCapacidade());
         sessao.setEvento(evento);
         sessao.setEspaco(espaco);
+        sessao.setTransmissaoUrl(textoOuNulo(request.getTransmissaoUrl()));
+        sessao.setCodigoEad(codigoOuNulo(request.getCodigoEad()));
 
         Sessao salva = sessaoRepository.save(sessao);
 
@@ -215,6 +219,21 @@ public class SessaoService {
                 .inscritos(inscritos)
                 .emEspera(emEspera)
                 .vagasDisponiveis(Math.max(0, sessao.getCapacidade() - inscritos))
+                .transmissaoUrl(sessao.getTransmissaoUrl())
+                .eadHabilitado(sessao.getCodigoEad() != null)
                 .build();
+    }
+
+    /** Código EaD da sessão (somente organizador; restrito a ADMIN no SecurityConfig). */
+    public String codigoEad(Long id) {
+        return buscar(id).getCodigoEad();
+    }
+
+    private String textoOuNulo(String texto) {
+        return texto == null || texto.isBlank() ? null : texto.trim();
+    }
+
+    private String codigoOuNulo(String codigo) {
+        return codigo == null || codigo.isBlank() ? null : codigo.trim().toUpperCase();
     }
 }

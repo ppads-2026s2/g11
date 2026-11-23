@@ -39,6 +39,11 @@ public class InscricaoController {
         return ResponseEntity.ok(inscricaoService.registrarPresenca(id));
     }
 
+    @DeleteMapping("/inscricoes/{id}/presenca")
+    public ResponseEntity<InscricaoResponse> desfazerPresenca(@PathVariable Long id) {
+        return ResponseEntity.ok(inscricaoService.desfazerPresenca(id));
+    }
+
     /** Gestão (organizador): restrito a ADMIN no SecurityConfig. */
     @GetMapping("/sessoes/{sessaoId}/inscricoes")
     public ResponseEntity<List<InscricaoResponse>> daSessao(@PathVariable Long sessaoId) {

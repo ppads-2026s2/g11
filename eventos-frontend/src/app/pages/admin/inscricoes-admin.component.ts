@@ -2,10 +2,13 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EventosService } from '../../core/eventos.service';
 import { InscricoesService } from '../../core/inscricoes.service';
-import { Evento, Inscricao, Sessao } from '../../core/models';
+import { Evento, Inscricao, Participacao, Sessao } from '../../core/models';
+import { ParticipacoesService } from '../../core/participacoes.service';
 import { SessoesService } from '../../core/sessoes.service';
 import { ToastService } from '../../core/toast.service';
-import { CLASSE_SITUACAO, ROTULO_SITUACAO, formatarPeriodo, localDaSessao, mensagemDeErro, normalizar } from '../../core/util';
+import {
+  CLASSE_SITUACAO, ROTULO_MODALIDADE, ROTULO_SITUACAO, formatarPeriodo, localDaSessao, mensagemDeErro, normalizar,
+} from '../../core/util';
 import { forkJoin } from 'rxjs';
 
 type FiltroStatus = 'ATIVAS' | 'CONFIRMADA' | 'EM_ESPERA' | 'CANCELADA' | 'TODAS';
@@ -19,7 +22,7 @@ type FiltroStatus = 'ATIVAS' | 'CONFIRMADA' | 'EM_ESPERA' | 'CANCELADA' | 'TODAS
         <div>
           <span class="eyebrow">Organização</span>
           <h1>Inscrições</h1>
-          <p class="muted">Acompanhe ocupação, fila de espera e participantes de cada evento e sessão.</p>
+          <p class="muted">Ocupação, fila de espera, check-in dos inscritos e presença de não inscritos e alunos EaD.</p>
         </div>
       </header>
 
@@ -156,6 +159,7 @@ type FiltroStatus = 'ATIVAS' | 'CONFIRMADA' | 'EM_ESPERA' | 'CANCELADA' | 'TODAS
                         @if (i.presente) {
                           <span class="badge sucesso">Presente</span>
                           @if (i.presenteEm) { <small>{{ dataHora(i.presenteEm) }}</small> }
+                          <button type="button" class="link-btn" (click)="desfazerPresenca(i)">desfazer</button>
                         } @else if (i.status === 'CONFIRMADA') {
                           <span class="badge espera">Pendente</span>
                         } @else {
@@ -182,6 +186,71 @@ type FiltroStatus = 'ATIVAS' | 'CONFIRMADA' | 'EM_ESPERA' | 'CANCELADA' | 'TODAS
             </div>
           </div>
         }
+
+        <div class="card table-card secao-card">
+          <div class="card-head">
+            <h2>Presença sem inscrição e EaD · {{ participacoesFiltradas().length }}</h2>
+            @if (sessaoSelecionada(); as s) {
+              @if (s.eadHabilitado) {
+                <button type="button" class="btn sm ghost" (click)="mostrarCodigo(s)">
+                  {{ codigoEad() ? 'Código EaD: ' + codigoEad() : 'Mostrar código EaD' }}
+                </button>
+              }
+            }
+          </div>
+
+          @if (sessaoSelecionada(); as s) {
+            <form class="filters walkin" (submit)="$event.preventDefault(); registrarSemInscricao(s)">
+              <div class="field grow">
+                <label for="walkin-nome">Nome</label>
+                <input id="walkin-nome" type="text" maxlength="150" [value]="novoNome()" (input)="novoNome.set($any($event.target).value)">
+              </div>
+              <div class="field grow">
+                <label for="walkin-email">E-mail</label>
+                <input id="walkin-email" type="email" maxlength="150" [value]="novoEmail()" (input)="novoEmail.set($any($event.target).value)">
+              </div>
+              <div class="field">
+                <label for="walkin-doc">RA/documento <span class="muted">(opcional)</span></label>
+                <input id="walkin-doc" type="text" maxlength="50" [value]="novoDocumento()" (input)="novoDocumento.set($any($event.target).value)">
+              </div>
+              <button type="submit" class="btn primary" [disabled]="registrando()">Registrar presença sem inscrição</button>
+            </form>
+          } @else {
+            <p class="muted">Escolha uma sessão em “Ver inscritos” para registrar quem compareceu sem inscrição.</p>
+          }
+
+          @if (participacoesFiltradas().length) {
+            <div class="table-wrap">
+              <table>
+                <caption class="sr-only">Participações sem inscrição e EaD</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Participante</th>
+                    <th scope="col">Sessão</th>
+                    <th scope="col">Modalidade</th>
+                    <th scope="col">Registrada em</th>
+                    <th scope="col"><span class="sr-only">Ações</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (p of participacoesFiltradas(); track p.id) {
+                    <tr>
+                      <td><strong>{{ p.nome }}</strong><small>{{ p.email }}{{ p.documento ? ' · ' + p.documento : '' }}</small></td>
+                      <td>{{ p.sessaoTitulo }}</td>
+                      <td><span class="badge sucesso">{{ rotuloModalidade[p.modalidade] }}</span></td>
+                      <td>{{ dataHora(p.registradaEm) }}</td>
+                      <td>
+                        <div class="row-actions">
+                          <button type="button" class="btn sm danger" (click)="removerParticipacao(p)">Remover</button>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
       }
     </section>
   `,
@@ -191,6 +260,7 @@ export class InscricoesAdminComponent implements OnInit {
   private readonly sessoesApi = inject(SessoesService);
   private readonly inscricoesApi = inject(InscricoesService);
   private readonly toast = inject(ToastService);
+  private readonly participacoesApi = inject(ParticipacoesService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -198,6 +268,19 @@ export class InscricoesAdminComponent implements OnInit {
   readonly local = localDaSessao;
   readonly rotulo = ROTULO_SITUACAO;
   readonly classe = CLASSE_SITUACAO;
+  readonly rotuloModalidade = ROTULO_MODALIDADE;
+
+  readonly participacoes = signal<Participacao[]>([]);
+  readonly codigoEad = signal<string | null>(null);
+  readonly novoNome = signal('');
+  readonly novoEmail = signal('');
+  readonly novoDocumento = signal('');
+  readonly registrando = signal(false);
+
+  readonly participacoesFiltradas = computed(() => {
+    const sessao = this.sessaoId();
+    return this.participacoes().filter(p => !sessao || p.sessaoId === sessao);
+  });
 
   readonly eventos = signal<Evento[]>([]);
   readonly sessoes = signal<Sessao[]>([]);
@@ -279,6 +362,59 @@ export class InscricoesAdminComponent implements OnInit {
     });
   }
 
+  desfazerPresenca(i: Inscricao): void {
+    if (!confirm(`Desfazer a presença de ${i.usuarioNome}?`)) return;
+    this.inscricoesApi.desfazerPresenca(i.id).subscribe({
+      next: () => {
+        this.toast.sucesso('Presença desfeita.');
+        this.carregar();
+      },
+      error: err => this.toast.erro(mensagemDeErro(err, 'Não foi possível desfazer a presença.')),
+    });
+  }
+
+  mostrarCodigo(s: Sessao): void {
+    this.sessoesApi.codigoEad(s.id).subscribe({
+      next: r => this.codigoEad.set(r.codigo),
+      error: err => this.toast.erro(mensagemDeErro(err, 'Não foi possível obter o código EaD.')),
+    });
+  }
+
+  registrarSemInscricao(s: Sessao): void {
+    const nome = this.novoNome().trim();
+    const email = this.novoEmail().trim();
+    if (!nome || !email) {
+      this.toast.erro('Informe o nome e o e-mail de quem compareceu sem inscrição.');
+      return;
+    }
+    this.registrando.set(true);
+    this.participacoesApi.registrarPresencial(s.id, { nome, email, documento: this.novoDocumento().trim() }).subscribe({
+      next: () => {
+        this.registrando.set(false);
+        this.novoNome.set('');
+        this.novoEmail.set('');
+        this.novoDocumento.set('');
+        this.toast.sucesso(`Presença de ${nome} registrada em “${s.titulo}”.`);
+        this.carregar();
+      },
+      error: err => {
+        this.registrando.set(false);
+        this.toast.erro(mensagemDeErro(err, 'Não foi possível registrar a presença.'));
+      },
+    });
+  }
+
+  removerParticipacao(p: Participacao): void {
+    if (!confirm(`Remover a participação de ${p.nome} em “${p.sessaoTitulo}”?`)) return;
+    this.participacoesApi.remover(p.id).subscribe({
+      next: () => {
+        this.toast.sucesso('Participação removida.');
+        this.carregar();
+      },
+      error: err => this.toast.erro(mensagemDeErro(err, 'Não foi possível remover a participação.')),
+    });
+  }
+
   cancelar(i: Inscricao): void {
     const aviso = i.status === 'CONFIRMADA' ? ' A vaga será repassada ao primeiro da fila de espera.' : '';
     if (!confirm(`Cancelar a inscrição de ${i.usuarioNome} em “${i.sessaoTitulo}”?${aviso}`)) return;
@@ -299,10 +435,12 @@ export class InscricoesAdminComponent implements OnInit {
     forkJoin({
       sessoes: this.sessoesApi.listar(eventoId),
       inscricoes: this.inscricoesApi.doEvento(eventoId),
+      participacoes: this.participacoesApi.doEvento(eventoId),
     }).subscribe({
       next: r => {
         this.sessoes.set([...r.sessoes].sort((a, b) => a.inicio.localeCompare(b.inicio)));
         this.inscricoes.set(r.inscricoes);
+        this.participacoes.set(r.participacoes);
         this.carregando.set(false);
       },
       error: err => {

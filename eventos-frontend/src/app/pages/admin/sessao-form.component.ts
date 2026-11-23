@@ -115,6 +115,27 @@ import {
               </small>
               @if (erroCampo(form.controls.capacidade); as msg) { <small class="field-error">{{ msg }}</small> }
             </div>
+
+            <div class="field span2">
+              <label for="transmissao">Transmissão na TV Mackenzie (YouTube) <span class="muted">(opcional)</span></label>
+              <input id="transmissao" type="url" formControlName="transmissaoUrl" maxlength="500"
+                     placeholder="https://www.youtube.com/watch?v=…" [attr.aria-invalid]="!!erroCampo(form.controls.transmissaoUrl)">
+              @if (erroCampo(form.controls.transmissaoUrl); as msg) { <small class="field-error">{{ msg }}</small> }
+            </div>
+
+            <div class="field span2">
+              <label for="codigoEad">Código de validação EaD <span class="muted">(opcional)</span></label>
+              <div class="row">
+                <input id="codigoEad" type="text" formControlName="codigoEad" maxlength="20" aria-describedby="dica-ead"
+                       placeholder="Ex.: TECH24" [attr.aria-invalid]="!!erroCampo(form.controls.codigoEad)">
+                <button type="button" class="btn sm secondary" (click)="gerarCodigo()">Gerar código</button>
+              </div>
+              <small id="dica-ead" class="hint">
+                Exiba este código durante a transmissão. Alunos EaD o informam no site para validar a participação
+                (do início da sessão até 24 h após o término). Deixe em branco para não aceitar participação EaD.
+              </small>
+              @if (erroCampo(form.controls.codigoEad); as msg) { <small class="field-error">{{ msg }}</small> }
+            </div>
           </div>
 
           <div class="form-actions">
@@ -182,6 +203,8 @@ export class SessaoFormComponent implements OnInit {
       campusId: [null as number | null, Validators.required],
       espacoId: [null as number | null, Validators.required],
       capacidade: [null as number | null, [Validators.required, Validators.min(1)]],
+      transmissaoUrl: ['', [Validators.maxLength(500), Validators.pattern(/^$|^https?:\/\/\S+$/)]],
+      codigoEad: ['', [Validators.pattern(/^$|^[A-Za-z0-9]{4,20}$/)]],
     },
     { validators: fimDepoisDoInicio },
   );
@@ -228,7 +251,11 @@ export class SessaoFormComponent implements OnInit {
             campusId: sessao.campusId ?? 0,
             espacoId: sessao.espacoId,
             capacidade: sessao.capacidade,
+            transmissaoUrl: sessao.transmissaoUrl ?? '',
           });
+          if (sessao.eadHabilitado) {
+            this.sessoesApi.codigoEad(sessao.id).subscribe(r => this.form.patchValue({ codigoEad: r.codigo ?? '' }));
+          }
         } else {
           // Pré-preenchimento vindo do evento ou da tela de disponibilidade
           const qp = this.route.snapshot.queryParamMap;
@@ -283,6 +310,8 @@ export class SessaoFormComponent implements OnInit {
       capacidade: v.capacidade!,
       eventoId: v.eventoId!,
       espacoId: v.espacoId!,
+      transmissaoUrl: v.transmissaoUrl.trim(),
+      codigoEad: v.codigoEad.trim().toUpperCase(),
     };
 
     const id = this.id();
@@ -311,5 +340,12 @@ export class SessaoFormComponent implements OnInit {
         : [Validators.required, Validators.min(1)],
     );
     controle.updateValueAndValidity();
+  }
+
+  /** Código curto, fácil de ler na tela da transmissão (sem 0/O e 1/I). */
+  gerarCodigo(): void {
+    const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const codigo = Array.from(crypto.getRandomValues(new Uint32Array(6)), n => letras[n % letras.length]).join('');
+    this.form.patchValue({ codigoEad: codigo });
   }
 }

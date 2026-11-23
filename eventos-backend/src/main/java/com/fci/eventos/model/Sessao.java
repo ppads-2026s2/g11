@@ -40,4 +40,12 @@ public class Sessao {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "espaco_id", nullable = false)
     private Espaco espaco;
+
+    /** Link da transmissão da TV Mackenzie no YouTube (opcional). */
+    @Column(name = "transmissao_url", length = 500)
+    private String transmissaoUrl;
+
+    /** Código exibido na transmissão para o aluno EaD validar a participação (nulo = sem EaD). */
+    @Column(name = "codigo_ead", length = 20)
+    private String codigoEad;
 }

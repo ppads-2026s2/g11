@@ -89,6 +89,10 @@ export interface Sessao {
   espacoTipo: TipoEspaco | null;
   campusId: number | null;
   campusNome: string | null;
+  /** Link da transmissão da TV Mackenzie (YouTube), se houver. */
+  transmissaoUrl: string | null;
+  /** A sessão aceita validação de participação EaD por código. */
+  eadHabilitado: boolean;
   /** Inscrições confirmadas, pessoas na fila de espera e vagas restantes. */
   inscritos: number;
   emEspera: number;
@@ -103,6 +107,8 @@ export interface SessaoRequest {
   capacidade: number;
   eventoId: number;
   espacoId: number;
+  transmissaoUrl: string;
+  codigoEad: string;
 }
 
 export type StatusInscricao = 'CONFIRMADA' | 'EM_ESPERA' | 'CANCELADA';
@@ -133,4 +139,25 @@ export interface Inscricao {
   usuarioId: number;
   usuarioNome: string;
   usuarioEmail: string;
+}
+
+export type ModalidadeParticipacao = 'PRESENCIAL_SEM_INSCRICAO' | 'EAD_YOUTUBE';
+
+/** Participação sem inscrição: presencial (registrada no dia) ou EaD pela TV Mackenzie. */
+export interface Participacao {
+  id: number;
+  modalidade: ModalidadeParticipacao;
+  nome: string;
+  email: string;
+  documento: string | null;
+  usuarioId: number | null;
+  registradaEm: string;
+  sessaoId: number;
+  sessaoTitulo: string;
+  sessaoInicio: string;
+  sessaoFim: string;
+  espacoNome: string;
+  campusNome: string | null;
+  eventoId: number;
+  eventoTitulo: string;
 }

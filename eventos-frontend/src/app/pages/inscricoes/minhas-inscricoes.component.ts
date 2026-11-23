@@ -1,9 +1,10 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { InscricoesService } from '../../core/inscricoes.service';
-import { Inscricao } from '../../core/models';
+import { Inscricao, Participacao } from '../../core/models';
+import { ParticipacoesService } from '../../core/participacoes.service';
 import { ToastService } from '../../core/toast.service';
-import { CLASSE_SITUACAO, ROTULO_SITUACAO, formatarPeriodo, localDaSessao, mensagemDeErro } from '../../core/util';
+import { CLASSE_SITUACAO, ROTULO_MODALIDADE, ROTULO_SITUACAO, formatarPeriodo, localDaSessao, mensagemDeErro } from '../../core/util';
 
 type Aba = 'proximas' | 'historico';
 
@@ -83,6 +84,7 @@ type Aba = 'proximas' | 'historico';
                     <td>
                       <span [class]="'badge ' + classe[i.situacao]">{{ rotulo[i.situacao] }}</span>
                       @if (i.situacao === 'EM_ESPERA') { <small>Posição {{ i.posicaoFila }} na fila</small> }
+                      @if (i.presente) { <small class="presenca-ok">✓ Presença registrada</small> }
                     </td>
                     <td>
                       @if (i.situacao === 'CONFIRMADA' || i.situacao === 'EM_ESPERA') {
@@ -100,6 +102,35 @@ type Aba = 'proximas' | 'historico';
           </div>
         </div>
       }
+
+      @if (participacoes().length) {
+        <div class="card table-card secao-card">
+          <div class="card-head"><h2>Participações EaD e sem inscrição</h2></div>
+          <div class="table-wrap">
+            <table>
+              <caption class="sr-only">Participações registradas sem inscrição</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Sessão</th>
+                  <th scope="col">Quando</th>
+                  <th scope="col">Modalidade</th>
+                  <th scope="col">Registrada em</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of participacoes(); track p.id) {
+                  <tr>
+                    <td><strong>{{ p.sessaoTitulo }}</strong><small><a [routerLink]="['/eventos', p.eventoId]">{{ p.eventoTitulo }}</a></small></td>
+                    <td>{{ periodo(p.sessaoInicio, p.sessaoFim) }}</td>
+                    <td><span class="badge sucesso">{{ rotuloModalidade[p.modalidade] }}</span></td>
+                    <td>{{ dataHora(p.registradaEm) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
     </section>
   `,
 })
@@ -108,6 +139,9 @@ export class MinhasInscricoesComponent implements OnInit {
   private readonly toast = inject(ToastService);
 
   readonly periodo = formatarPeriodo;
+  readonly rotuloModalidade = ROTULO_MODALIDADE;
+  private readonly participacoesApi = inject(ParticipacoesService);
+  readonly participacoes = signal<Participacao[]>([]);
   readonly local = localDaSessao;
   readonly rotulo = ROTULO_SITUACAO;
   readonly classe = CLASSE_SITUACAO;
@@ -136,9 +170,14 @@ export class MinhasInscricoesComponent implements OnInit {
     return this.inscricoes().filter(i => i.situacao === situacao).length;
   }
 
+  dataHora(valor: string): string {
+    return new Date(valor).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  }
+
   carregar(): void {
     this.carregando.set(true);
     this.erro.set(null);
+    this.participacoesApi.minhas().subscribe({ next: lista => this.participacoes.set(lista) });
     this.api.minhas().subscribe({
       next: lista => {
         this.inscricoes.set(lista);

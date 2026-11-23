@@ -20,6 +20,10 @@ export class SessoesService {
   atualizar(id: number, dados: SessaoRequest) {
     return this.http.put<Sessao>(`${this.url}/${id}`, dados);
   }
+  /** Organizador: código EaD exibido durante a transmissão. */
+  codigoEad(id: number) {
+    return this.http.get<{ codigo: string | null }>(`${this.url}/${id}/codigo-ead`);
+  }
   excluir(id: number) {
     return this.http.delete<void>(`${this.url}/${id}`);
   }

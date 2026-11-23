@@ -104,6 +104,12 @@ BEGIN
         WHERE x.titulo = s.titulo AND e.titulo = s.evento
     );
 
+    -- Sprint 4: sessão com transmissão pela TV Mackenzie e código para validação EaD
+    UPDATE sessoes
+    SET transmissao_url = 'https://www.youtube.com/@tvmackenzie',
+        codigo_ead = 'FCI2026'
+    WHERE titulo = 'Abertura: o futuro da IA generativa' AND codigo_ead IS NULL;
+
     RAISE NOTICE 'Dados de exemplo prontos: % campi, % espaços, % eventos, % sessões no banco.',
         (SELECT count(*) FROM campi), (SELECT count(*) FROM espacos),
         (SELECT count(*) FROM eventos), (SELECT count(*) FROM sessoes);

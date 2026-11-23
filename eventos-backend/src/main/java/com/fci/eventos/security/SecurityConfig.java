@@ -46,14 +46,19 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         // Sem isso, um 400/409 lançado na requisição vira 403 ao ser redirecionado para /error
                         .requestMatchers("/error").permitAll()
-                        // Participante: inscrever-se, cancelar e consultar as próprias inscrições
-                        .requestMatchers(HttpMethod.POST, "/api/sessoes/*/inscricoes").authenticated()
-                        .requestMatchers("/api/inscricoes/**").authenticated()
+                        // Organizador (ADMIN). Estas regras vêm ANTES das genéricas de participante:
+                        // o Spring Security aplica a primeira regra que casar com a URL.
+                        .requestMatchers("/api/inscricoes/*/presenca").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/sessoes/*/participacoes").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/eventos/*/participacoes", "/api/sessoes/*/codigo-ead").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/participacoes/**").hasRole("ADMIN")
                         // Certificados, relatórios e cadastro de palestrantes/voluntários: somente ADMIN
                         .requestMatchers("/api/eventos/*/relatorios", "/api/eventos/*/participantes", "/api/eventos/*/certificados/**").hasRole("ADMIN")
                         // Organizador (ADMIN): lista de inscritos por sessão e por evento
                         .requestMatchers(HttpMethod.GET, "/api/sessoes/*/inscricoes", "/api/eventos/*/inscricoes").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/inscricoes/*/presenca").hasRole("ADMIN")
+                        // Participante: inscrever-se, cancelar, consultar inscrições e validar participação EaD
+                        .requestMatchers(HttpMethod.POST, "/api/sessoes/*/inscricoes", "/api/sessoes/*/participacoes/ead").authenticated()
+                        .requestMatchers("/api/inscricoes/**", "/api/participacoes/minhas").authenticated()
                         // Catálogo: leitura para qualquer usuário logado, escrita só para o organizador
                         .requestMatchers(HttpMethod.GET, "/api/eventos/**", "/api/sessoes/**", "/api/espacos/**", "/api/campi/**").authenticated()
                         .requestMatchers("/api/eventos/**", "/api/sessoes/**", "/api/espacos/**", "/api/campi/**").hasRole("ADMIN")

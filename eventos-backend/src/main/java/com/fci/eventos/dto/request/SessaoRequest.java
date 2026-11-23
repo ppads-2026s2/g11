@@ -30,4 +30,12 @@ public class SessaoRequest {
 
     @NotNull(message = "Espaço é obrigatório")
     private Long espacoId;
+
+    @Size(max = 500, message = "Link deve ter no máximo 500 caracteres")
+    @Pattern(regexp = "^$|^https?://\\S+$", message = "Informe um link começando com http:// ou https://")
+    private String transmissaoUrl;
+
+    @Size(max = 20, message = "Código deve ter no máximo 20 caracteres")
+    @Pattern(regexp = "^$|^[A-Za-z0-9]{4,20}$", message = "O código deve ter de 4 a 20 letras ou números")
+    private String codigoEad;
 }

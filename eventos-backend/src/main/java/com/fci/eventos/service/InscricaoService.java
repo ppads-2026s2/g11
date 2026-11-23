@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +30,8 @@ import static com.fci.eventos.model.enums.StatusInscricao.*;
 public class InscricaoService {
 
     private static final List<StatusInscricao> ATIVAS = List.of(CONFIRMADA, EM_ESPERA);
+    private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM");
+    private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
 
     private final InscricaoRepository inscricaoRepository;
     private final SessaoRepository sessaoRepository;
@@ -38,12 +41,14 @@ public class InscricaoService {
 
     /**
      * Confirma a vaga enquanto houver capacidade; depois disso o participante entra na fila.
-     * A sessão fica bloqueada (SELECT ... FOR UPDATE) até o fim da transação, então duas
-     * inscrições simultâneas nunca disputam a mesma última vaga.
+     * Usuário e sessão ficam bloqueados (SELECT ... FOR UPDATE), sempre nessa ordem, até o fim
+     * da transação: duas pessoas nunca disputam a mesma última vaga, e a mesma pessoa não
+     * consegue entrar ao mesmo tempo em duas sessões de horários concomitantes.
      */
     @Transactional
     public InscricaoResponse inscrever(Long sessaoId, String email) {
-        Usuario usuario = buscarUsuario(email);
+        Usuario usuario = usuarioRepository.buscarParaAtualizar(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
         Sessao sessao = bloquearSessao(sessaoId);
         LocalDateTime agora = relogio.agora();
 
@@ -57,6 +62,8 @@ public class InscricaoService {
                             ? "Você já está inscrito nesta sessão."
                             : "Você já está na fila de espera desta sessão.");
                 });
+
+        validarChoqueDeHorario(usuario, sessao);
 
         long confirmadas = inscricaoRepository.countBySessaoIdAndStatus(sessaoId, CONFIRMADA);
         StatusInscricao status = confirmadas < sessao.getCapacidade() ? CONFIRMADA : EM_ESPERA;
@@ -146,8 +153,31 @@ public class InscricaoService {
         }
 
         LocalDateTime agora = relogio.agora();
+        Sessao sessao = inscricao.getSessao();
+        if (agora.toLocalDate().isBefore(sessao.getInicio().toLocalDate())
+                || agora.toLocalDate().isAfter(sessao.getFim().toLocalDate())) {
+            throw new ConflictException("A presença só pode ser registrada no dia da sessão.");
+        }
+
         inscricao.setPresente(true);
         inscricao.setPresenteEm(agora);
+        inscricao.setAtualizadaEm(agora);
+        inscricaoRepository.save(inscricao);
+        return toResponse(inscricao, Map.of(), agora);
+    }
+
+    /** Desfaz um check-in registrado por engano. Operação exclusiva do organizador. */
+    @Transactional
+    public InscricaoResponse desfazerPresenca(Long inscricaoId) {
+        Inscricao inscricao = inscricaoRepository.findById(inscricaoId)
+                .orElseThrow(() -> new ResourceNotFoundException("Inscrição não encontrada"));
+        if (!inscricao.isPresente()) {
+            throw new ConflictException("Este participante não tem presença registrada.");
+        }
+
+        LocalDateTime agora = relogio.agora();
+        inscricao.setPresente(false);
+        inscricao.setPresenteEm(null);
         inscricao.setAtualizadaEm(agora);
         inscricaoRepository.save(inscricao);
         return toResponse(inscricao, Map.of(), agora);
@@ -186,6 +216,28 @@ public class InscricaoService {
                                 : Map.of(),
                         agora))
                 .toList();
+    }
+
+    /**
+     * Não é possível ter inscrição ativa (confirmada ou na fila) em duas sessões que se sobrepõem.
+     * A fila também conta: se a pessoa fosse promovida, ficaria em dois lugares ao mesmo tempo.
+     */
+    private void validarChoqueDeHorario(Usuario usuario, Sessao sessao) {
+        List<Inscricao> choques = inscricaoRepository.buscarChoquesDeHorario(
+                usuario.getId(), sessao.getId(), sessao.getInicio(), sessao.getFim(), ATIVAS);
+
+        if (!choques.isEmpty()) {
+            Inscricao choque = choques.getFirst();
+            Sessao outra = choque.getSessao();
+            throw new ConflictException(String.format(
+                    "Choque de horário: você %s “%s” (%s), em %s das %s às %s. Cancele essa inscrição para se inscrever nesta sessão.",
+                    choque.getStatus() == CONFIRMADA ? "já está inscrito em" : "está na fila de espera de",
+                    outra.getTitulo(),
+                    outra.getEvento().getTitulo(),
+                    outra.getInicio().format(DATA),
+                    outra.getInicio().format(HORA),
+                    outra.getFim().format(HORA)));
+        }
     }
 
     /** id da inscrição -> posição (1, 2, 3...) na fila de espera da sessão. */

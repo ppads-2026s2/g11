@@ -5,17 +5,19 @@ import { catchError, forkJoin, of, switchMap } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { EventosService } from '../../core/eventos.service';
 import { InscricoesService } from '../../core/inscricoes.service';
-import { Evento, Inscricao, Sessao } from '../../core/models';
+import { Evento, Inscricao, Participacao, Sessao } from '../../core/models';
+import { ParticipacoesService } from '../../core/participacoes.service';
 import { SessoesService } from '../../core/sessoes.service';
 import { ToastService } from '../../core/toast.service';
 import {
   ROTULO_ESTADO, estadoDoEvento, formatarPeriodo, inscricaoAtiva, locaisDoEvento, localDaSessao, mensagemDeErro,
 } from '../../core/util';
+import { EadValidacaoComponent } from '../../shared/ead-validacao.component';
 import { InscricaoAcaoComponent } from '../../shared/inscricao-acao.component';
 
 @Component({
   selector: 'app-evento-detalhe',
-  imports: [RouterLink, DatePipe, InscricaoAcaoComponent],
+  imports: [RouterLink, DatePipe, InscricaoAcaoComponent, EadValidacaoComponent],
   template: `
     <section class="page">
       <a class="voltar" routerLink="/eventos">← Voltar para eventos</a>
@@ -61,6 +63,7 @@ import { InscricaoAcaoComponent } from '../../shared/inscricao-acao.component';
                             @if (s.descricao) { <p class="muted">{{ s.descricao }}</p> }
                             <small class="muted">{{ local(s) }} · {{ s.capacidade }} lugares</small>
                             <app-inscricao-acao [sessao]="s" [inscricao]="minhaInscricao(s.id)" (alterado)="recarregarInscricoes()" />
+                            <app-ead-validacao [sessao]="s" [validada]="minhaParticipacao(s.id)" (alterado)="recarregarInscricoes()" />
                           </div>
                         </li>
                       }
@@ -105,6 +108,9 @@ export class EventoDetalheComponent implements OnInit {
   readonly sessoes = signal<Sessao[]>([]);
   /** Inscrições ativas do usuário logado, por sessão. */
   readonly minhas = signal<Map<number, Inscricao>>(new Map());
+  /** Participações EaD/presenciais do usuário, por sessão. */
+  readonly participacoes = signal<Map<number, Participacao>>(new Map());
+  private readonly participacoesApi = inject(ParticipacoesService);
 
   /** Sessões agrupadas por dia (eventos podem durar vários dias). */
   readonly dias = computed(() => {
@@ -129,12 +135,14 @@ export class EventoDetalheComponent implements OnInit {
         evento: of(evento),
         sessoes: this.sessoesApi.listar(evento.id).pipe(catchError(() => of([] as Sessao[]))),
         minhas: this.inscricoesApi.minhas().pipe(catchError(() => of([] as Inscricao[]))),
+        participacoes: this.participacoesApi.minhas().pipe(catchError(() => of([] as Participacao[]))),
       })),
     ).subscribe({
       next: r => {
         this.evento.set(r.evento);
         this.sessoes.set(r.sessoes);
         this.minhas.set(this.indexar(r.minhas));
+        this.participacoes.set(new Map(r.participacoes.map(x => [x.sessaoId, x])));
         this.carregando.set(false);
       },
       error: err => {
@@ -142,6 +150,10 @@ export class EventoDetalheComponent implements OnInit {
         this.carregando.set(false);
       },
     });
+  }
+
+  minhaParticipacao(sessaoId: number): Participacao | null {
+    return this.participacoes().get(sessaoId) ?? null;
   }
 
   minhaInscricao(sessaoId: number): Inscricao | null {
@@ -152,10 +164,15 @@ export class EventoDetalheComponent implements OnInit {
   recarregarInscricoes(): void {
     const evento = this.evento();
     if (!evento) return;
-    forkJoin({ sessoes: this.sessoesApi.listar(evento.id), minhas: this.inscricoesApi.minhas() }).subscribe({
+    forkJoin({
+      sessoes: this.sessoesApi.listar(evento.id),
+      minhas: this.inscricoesApi.minhas(),
+      participacoes: this.participacoesApi.minhas(),
+    }).subscribe({
       next: r => {
         this.sessoes.set(r.sessoes);
         this.minhas.set(this.indexar(r.minhas));
+        this.participacoes.set(new Map(r.participacoes.map(x => [x.sessaoId, x])));
       },
     });
   }

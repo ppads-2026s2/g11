@@ -34,4 +34,9 @@ export class InscricoesService {
   registrarPresenca(id: number) {
     return this.http.post<Inscricao>(`${API_URL}/inscricoes/${id}/presenca`, {});
   }
+
+  /** Desfaz um check-in registrado por engano (ADMIN). */
+  desfazerPresenca(id: number) {
+    return this.http.delete<Inscricao>(`${API_URL}/inscricoes/${id}/presenca`);
+  }
 }
